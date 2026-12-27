@@ -23,7 +23,7 @@ The tag is the version. Nothing in the repo needs a bump first. Follow [SemVer](
    git push origin v0.2.0
    ```
 
-   The tag must match `v*.*.*` (e.g. `v0.2.0`) — [.github/workflows/release.yml](../.github/workflows/release.yml) only fires on tags matching that pattern (plus manual `workflow_dispatch` runs, which build and smoke-test but don't publish a release since they have no version tag).
+   The tag must match `v*.*.*` (e.g. `v0.2.0`) — [.github/workflows/release.yml](../.github/workflows/release.yml) only fires on tags matching that pattern (plus manual `workflow_dispatch` runs, which build and smoke-test but never publish a release).
 
 3. **Watch the workflow** in the Actions tab. It:
    - builds and tests once,
