@@ -6,7 +6,8 @@
     <ImplicitUsings>enable</ImplicitUsings>
     <Nullable>enable</Nullable>
     <AssemblyName>StickyNotesMcp</AssemblyName>
-    <Version>0.1.0</Version>
+    <!-- Releases take their version from the tag. See docs/releasing.md. -->
+    <Version>0.0.0-dev</Version>
     <Authors>Joe Rybacek</Authors>
     <Description>Read-only MCP server exposing Windows Sticky Notes.</Description>
     <RepositoryUrl>https://github.com/jrybacek/windows-sticky-notes-mcp</RepositoryUrl>
