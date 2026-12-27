@@ -13,7 +13,8 @@ jobs:
   build:
     runs-on: windows-latest
     outputs:
-      runtime: ${{ steps.runtime.outputs.version }}
+      runtime-win-x64: ${{ steps.runtime.outputs.win-x64 }}
+      runtime-win-arm64: ${{ steps.runtime.outputs.win-arm64 }}
     strategy:
       matrix:
         rid: [win-x64, win-arm64]
@@ -54,7 +55,8 @@ jobs:
           $packs = dotnet msbuild src/StickyNotesMcp.csproj -t:ResolveFrameworkReferences -p:RuntimeIdentifier=${{ matrix.rid }} -getItem:RuntimePack | ConvertFrom-Json
           $version = ($packs.Items.RuntimePack | Where-Object FrameworkName -eq 'Microsoft.NETCore.App').NuGetPackageVersion
           if (-not $version) { throw 'Could not read the bundled .NET runtime version' }
-          "version=$version" >> $env:GITHUB_OUTPUT
+          "${{ matrix.rid }}=$version" >> $env:GITHUB_OUTPUT
+          Write-Host "Bundled .NET runtime for ${{ matrix.rid }}: $version"
 
       # Only the actual published single-file exe proves reflection-based tool discovery,
       # EF Core, and the self-extracting native SQLite library all still work together -
@@ -114,7 +116,7 @@ jobs:
   release:
     needs: build
     runs-on: ubuntu-latest
-    if: startsWith(github.ref, 'refs/tags/v')
+    if: github.event_name == 'push' && startsWith(github.ref, 'refs/tags/v')
     permissions:
       contents: write
     steps:
@@ -129,7 +131,7 @@ jobs:
           GH_TOKEN: ${{ github.token }}
           GH_REPO: ${{ github.repository }}
           TAG: ${{ github.ref_name }}
-          RUNTIME: ${{ needs.build.outputs.runtime }}
+          RUNTIMES: win-x64 ${{ needs.build.outputs.runtime-win-x64 }}, win-arm64 ${{ needs.build.outputs.runtime-win-arm64 }}
         run: >
           gh release create "$TAG" assets/* --verify-tag --generate-notes
-          --title "$TAG" --notes "Bundled .NET runtime: $RUNTIME"
+          --title "$TAG" --notes "Bundled .NET runtime: $RUNTIMES"

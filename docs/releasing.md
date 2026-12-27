@@ -2,7 +2,7 @@
 
 Maintainer runbook for cutting a new StickyNotesMcp release. This publishes self-contained `win-x64` and `win-arm64` builds and attaches them to a GitHub Release.
 
-The maintainer's release agent normally does this. It checks every week and releases when the last release is about a month old, or sooner when a high or critical advisory affects the published version. It merges only Dependabot version bumps that pass CI and an AI review. Every other PR waits for the maintainer. Use the steps below to release by hand.
+The maintainer's release agent normally does this. It checks every week and releases when the last release is about a month old and there is something new to ship, or sooner when a high or critical advisory affects the published version. It merges only Dependabot version bumps that pass CI and an AI review. Every other PR waits for the maintainer. Use the steps below to release by hand.
 
 ## Choosing a version
 
