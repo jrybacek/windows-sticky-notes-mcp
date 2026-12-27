@@ -30,7 +30,7 @@ The tag is the version. Nothing in the repo needs a bump first. Follow [SemVer](
    - publishes self-contained single-file exes for `win-x64` and `win-arm64`,
    - runs a smoke test against the `win-x64` build (starts it, sends an MCP `initialize` request over stdio, confirms a response with `serverInfo` comes back) — this is what actually proves the published single-file exe works, not just that it compiles,
    - hashes each asset (SHA-256),
-   - creates a GitHub Release with all four files attached, and notes that name the bundled .NET runtime.
+   - creates a GitHub Release titled with the tag and the date, such as `v0.2.0 (January 5, 2027)`, with all four files attached and notes that name the bundled .NET runtime.
 
 4. **Confirm the release** has:
 

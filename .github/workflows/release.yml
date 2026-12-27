@@ -134,4 +134,4 @@ jobs:
           RUNTIMES: win-x64 ${{ needs.build.outputs.runtime-win-x64 }}, win-arm64 ${{ needs.build.outputs.runtime-win-arm64 }}
         run: >
           gh release create "$TAG" assets/* --verify-tag --generate-notes
-          --title "$TAG" --notes "Bundled .NET runtime: $RUNTIMES"
+          --title "$TAG ($(date -u +'%B %-d, %Y'))" --notes "Bundled .NET runtime: $RUNTIMES"
