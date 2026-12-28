@@ -1,0 +1,7 @@
+<Project Sdk="Microsoft.NET.Sdk">
+
+  <ItemGroup>
+    <ProjectReference Include="..\..\src\StickyNotes.Core\StickyNotes.Core.csproj" />
+  </ItemGroup>
+
+</Project>

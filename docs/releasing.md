@@ -6,7 +6,7 @@ The maintainer's release agent normally does this. It checks every week and rele
 
 ## Choosing a version
 
-The tag is the version. Nothing in the repo needs a bump first. Follow [SemVer](https://semver.org):
+The tag is the version. No project file needs a bump first. Follow [SemVer](https://semver.org):
 
 - **Breaking change** to the tool's name, inputs, output, or settings: major, or minor while the version is 0.x.
 - **New feature:** minor.
@@ -42,6 +42,8 @@ The tag is the version. Nothing in the repo needs a bump first. Follow [SemVer](
    ```
 
 5. Sanity-check the README's download instructions still match — filenames in particular, since the workflow file names the assets, not the README.
+
+6. In [CHANGELOG.md](../CHANGELOG.md), move the `[Unreleased]` entries under the new version and its date, such as `## [0.2.0] - 2027-01-05`, and open a PR.
 
 ## Notes
 

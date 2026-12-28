@@ -14,10 +14,10 @@ jobs:
       - uses: actions/setup-dotnet@v6
 
       - name: Restore
-        run: dotnet restore src/StickyNotesMcp.slnx
+        run: dotnet restore StickyNotes.slnx
 
       - name: Build
-        run: dotnet build src/StickyNotesMcp.slnx -c Release --no-restore
+        run: dotnet build StickyNotes.slnx -c Release --no-restore
 
       - name: Test
-        run: dotnet test src/StickyNotesMcp.slnx -c Release --no-build
+        run: dotnet test StickyNotes.slnx -c Release --no-build
