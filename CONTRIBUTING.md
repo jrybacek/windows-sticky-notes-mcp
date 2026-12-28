@@ -5,7 +5,7 @@ Thanks for considering a contribution to StickyNotesMcp. This covers building fr
 ## Prerequisites
 
 - Windows, with the Microsoft Sticky Notes app installed (for manual testing against a real database).
-- [.NET 10 SDK](https://dotnet.microsoft.com/download). The SDK version is pinned in [global.json](global.json); `dotnet --version` should report a compatible version once installed.
+- [.NET SDK](https://dotnet.microsoft.com/download) 10.0.400 or later. [global.json](global.json) picks the newest one installed, including a later major version. The project targets .NET 10, so running the tests also needs the .NET 10 runtime, which a later SDK does not include.
 
 ## Build & test
 
