@@ -13,7 +13,7 @@ Dependencies point inward only. Core references nothing, Application and Infrast
 | Project | Holds |
 | --- | --- |
 | `StickyNotes.Core` | The `Note` entity, and the interfaces for everything outside: `INoteRepository` and `INoteTextCleanerService`. |
-| `StickyNotes.Application` | `NoteService`, which returns `NoteModel`s. |
+| `StickyNotes.Application` | `NoteService`, the rules for every source of notes: it leaves out blank ones, sorts the newest first and returns `NoteModel`s. |
 | `StickyNotes.Infrastructure` | `NoteRepository`, which copies and queries the database with EF Core (LINQ, no raw SQL). `StickyNotesDbContext`, `DatabaseSnapshot` for the copy, `NoteTextCleanerService` for the app's formatting codes, and `StickyNotesOptions` for the database location. |
 | `StickyNotes.Mcp` | `Program.cs`, the `get_sticky_notes` tool in `StickyNotesTools`, and `NoteViewModel`, the shape clients receive. |
 
@@ -22,6 +22,7 @@ Dependencies point inward only. Core references nothing, Application and Infrast
 ## Decisions
 
 - **`NoteRepository` has no generic base repository.** It reads another app's database through a new copy on every call, so there is no shared context to inherit and nothing to save.
+- **`NoteRepository` removes the formatting codes, not `NoteService`.** The codes are how the local database stores text. Another source would have its own format.
 - **Clients see only `text` and `updatedAt`.** `NoteViewModel` hides the other members with `[JsonIgnore]`. The local `Id` in particular isn't the Id Microsoft's own services use for the same note, so a client shouldn't start to rely on it.
 - **`Note` is also the map of the local table.** Its `Id` must be a GUID, or the read fails. A member the table doesn't have needs `[NotMapped]`.
 - **Times can be missing.** Sticky Notes stores them as .NET ticks (100 ns since 0001-01-01 UTC) in columns that allow null. `TicksConverter` turns a value that isn't a valid time into null instead of failing the whole read.

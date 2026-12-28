@@ -6,6 +6,8 @@
     <Project Path="src/StickyNotes.Mcp/StickyNotes.Mcp.csproj" />
   </Folder>
   <Folder Name="/test/">
+    <Project Path="test/StickyNotes.Application.Tests/StickyNotes.Application.Tests.csproj" />
+    <Project Path="test/StickyNotes.Core.Tests/StickyNotes.Core.Tests.csproj" />
     <Project Path="test/StickyNotes.Infrastructure.Tests/StickyNotes.Infrastructure.Tests.csproj" />
     <Project Path="test/StickyNotes.Mcp.Tests/StickyNotes.Mcp.Tests.csproj" />
   </Folder>

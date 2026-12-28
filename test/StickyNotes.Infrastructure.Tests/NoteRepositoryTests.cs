@@ -53,18 +53,16 @@ public class NoteRepositoryTests
     }
 
     [Fact]
-    public async Task GetActiveNoteListAsync_ReturnsOnlyActiveNotes_NewestFirst()
+    public async Task GetActiveNoteListAsync_ReturnsOnlyActiveNotesWithText()
     {
         using var database = NoteDatabase.Create(
-            new NoteRow("older active", OlderTicks),
-            new NoteRow("newer active", NewerTicks),
+            new NoteRow("active", NewerTicks),
             new NoteRow("deleted note", NewerTicks, NewerTicks),
-            new NoteRow("   ", NewerTicks),
             new NoteRow(null, NewerTicks));
 
         var noteList = await CreateRepository(database).GetActiveNoteListAsync(CancellationToken.None);
 
-        Assert.Equal(new[] { "newer active", "older active" }, noteList.Select(n => n.Text));
+        Assert.Equal("active", Assert.Single(noteList).Text);
     }
 
     [Fact]

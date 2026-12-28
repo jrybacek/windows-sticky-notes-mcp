@@ -31,7 +31,6 @@ public sealed class NoteRepository(
         var noteList = await context.Notes
             .AsNoTracking()
             .Where(n => n.DeletedAt == null && n.Text != null)
-            .OrderByDescending(n => n.UpdatedAt)
             .ToListAsync(cancellationToken);
 
         foreach (var note in noteList)
@@ -39,7 +38,6 @@ public sealed class NoteRepository(
             note.Text = noteTextCleanerService.Clean(note.Text);
         }
 
-        noteList.RemoveAll(n => string.IsNullOrWhiteSpace(n.Text));
         logger.LogInformation("Read {Count} active sticky note(s).", noteList.Count);
         return noteList;
     }

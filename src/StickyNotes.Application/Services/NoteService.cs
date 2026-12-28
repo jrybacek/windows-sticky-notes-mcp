@@ -9,6 +9,11 @@ public sealed class NoteService(INoteRepository noteRepository, IMapper mapper) 
 {
     public async Task<IReadOnlyList<NoteModel>> GetActiveNoteList(CancellationToken cancellationToken)
     {
-        return mapper.Map<List<NoteModel>>(await noteRepository.GetActiveNoteListAsync(cancellationToken));
+        var noteList = await noteRepository.GetActiveNoteListAsync(cancellationToken);
+        var sortedNoteList = noteList
+            .Where(n => !string.IsNullOrWhiteSpace(n.Text))
+            .OrderByDescending(n => n.UpdatedAt)
+            .ToList();
+        return mapper.Map<List<NoteModel>>(sortedNoteList);
     }
 }
