@@ -1,6 +1,6 @@
 using StickyNotes.Core.Entities;
 
-namespace StickyNotes.Core.Tests;
+namespace StickyNotes.Core.Tests.Entities;
 
 public class NoteTests
 {

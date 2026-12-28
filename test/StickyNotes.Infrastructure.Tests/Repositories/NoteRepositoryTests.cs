@@ -3,7 +3,7 @@ using Microsoft.Extensions.Options;
 using StickyNotes.Infrastructure.Configuration;
 using StickyNotes.Infrastructure.Repositories;
 
-namespace StickyNotes.Infrastructure.Tests;
+namespace StickyNotes.Infrastructure.Tests.Repositories;
 
 public class NoteRepositoryTests
 {

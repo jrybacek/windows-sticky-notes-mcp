@@ -43,7 +43,7 @@ See [docs/architecture.md](docs/architecture.md) for the layers and the copy-the
 - **Warnings fail the build**, including SonarAnalyzer's. Shared settings are in [Directory.Build.props](Directory.Build.props) and [.editorconfig](.editorconfig).
 - **No comments in C# code.** Put what a comment would say in a name, and the reason for a decision in [docs/architecture.md](docs/architecture.md).
 - **Never write to STDOUT.** STDOUT is the MCP JSON-RPC channel. A stray `Console.WriteLine` (or any library that logs to stdout by default) silently corrupts the protocol stream and the client will fail to see the server register, with no obvious error. [Program.cs](src/StickyNotes.Mcp/Program.cs) removes the default loggers and sends every level to STDERR.
-- **Add unit tests** for new behavior, in the `test/` project named after the one you changed, following the existing patterns (xUnit, and a temporary SQLite file for repository tests).
+- **Add unit tests** for new behavior, in the `test/` project and folder that match the code: `src/StickyNotes.Core/Entities/Note.cs` is tested in `test/StickyNotes.Core.Tests/Entities/NoteTests.cs`. Follow the existing patterns (xUnit, and a temporary SQLite file for repository tests).
 
 ## Commit style
 

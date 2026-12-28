@@ -3,7 +3,7 @@ using StickyNotes.Application.Services;
 using StickyNotes.Core.Entities;
 using StickyNotes.Core.Repositories;
 
-namespace StickyNotes.Application.Tests;
+namespace StickyNotes.Application.Tests.Services;
 
 public class NoteServiceTests
 {

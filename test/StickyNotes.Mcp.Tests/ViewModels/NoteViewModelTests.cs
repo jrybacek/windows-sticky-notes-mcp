@@ -1,7 +1,7 @@
 using StickyNotes.Mcp.ViewModels;
 using System.Text.Json;
 
-namespace StickyNotes.Mcp.Tests;
+namespace StickyNotes.Mcp.Tests.ViewModels;
 
 public class NoteViewModelTests
 {
