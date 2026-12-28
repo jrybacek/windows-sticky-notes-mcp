@@ -168,7 +168,7 @@ Ask your assistant *"What's on my sticky notes?"* — it should call `get_sticky
 
 ## Contributing
 
-Want to build from source, run the tests, or open a PR? See [CONTRIBUTING.md](CONTRIBUTING.md).
+Want to build from source, run the tests, or open a PR? See [CONTRIBUTING.md](CONTRIBUTING.md). For questions, [open an issue](https://github.com/jrybacek/windows-sticky-notes-mcp/issues).
 
 ## License
 

@@ -15,8 +15,10 @@ public class NoteRepositoryTests
     public async Task GetActiveNoteListAsync_DeletesItsCopyOfTheDatabase()
     {
         using var database = NoteDatabase.Create(new NoteRow("private", NewerTicks));
+        var databaseFile = new FileInfo(Path.Combine(database.Directory, database.FileName)) { IsReadOnly = true };
 
         await CreateRepository(database).GetActiveNoteListAsync(CancellationToken.None);
+        databaseFile.IsReadOnly = false;
 
         var copyList = Directory.GetDirectories(Path.GetTempPath(), "sticky_mcp_*")
             .Where(d => File.Exists(Path.Combine(d, database.FileName)));

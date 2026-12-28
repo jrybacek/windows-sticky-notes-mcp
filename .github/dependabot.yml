@@ -1,9 +1,8 @@
 version: 2
 updates:
   - package-ecosystem: "nuget"
-    directories:
-      - "/src/*"
-      - "/tests"
+    # The solution here includes the tests.
+    directory: "/src"
     schedule:
       interval: "weekly"
     # Leaves time for a bad release to be caught. Security updates skip this.
@@ -15,7 +14,6 @@ updates:
         patterns:
           - "Microsoft.Extensions.*"
           - "Microsoft.EntityFrameworkCore.*"
-          - "Microsoft.Data.Sqlite"
       test-dependencies:
         patterns:
           - "xunit*"

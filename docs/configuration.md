@@ -11,7 +11,7 @@ The database **location** is configurable at runtime via environment variables, 
 
 Set these in your MCP client's server config (an `env` block, e.g. in `.claude.json` or `config.toml`) if you're running a downloaded release exe — this is the primary way to override the database location without rebuilding.
 
-If you're running a build from source, an `appsettings.json` next to the exe works too (content root resolves to the exe's directory, including under single-file publish).
+If you're running a build from source, an `appsettings.json` in the folder the server is started from works too. MCP clients choose that folder, so the environment variables are more reliable.
 
 ## Customizing the schema (if your version differs)
 

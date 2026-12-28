@@ -14,9 +14,8 @@ The tag is the version. No project file needs a bump first. Follow [SemVer](http
 
 ## Steps
 
-1. In [CHANGELOG.md](../CHANGELOG.md), rename `[Unreleased]` to the version and date, such as `[0.2.0] - 2027-01-05`, and merge that to `main`.
-2. Check that CI passed on the latest `main` commit.
-3. **Tag it and push the tag** — this is what triggers the release workflow:
+1. Check that CI passed on the latest `main` commit.
+2. **Tag it and push the tag** — this is what triggers the release workflow:
 
    ```powershell
    git fetch origin
@@ -26,14 +25,14 @@ The tag is the version. No project file needs a bump first. Follow [SemVer](http
 
    The tag must match `v*.*.*` (e.g. `v0.2.0`) — [.github/workflows/release.yml](../.github/workflows/release.yml) only fires on tags matching that pattern (plus manual `workflow_dispatch` runs, which build and smoke-test but never publish a release).
 
-4. **Watch the workflow** in the Actions tab. It:
+3. **Watch the workflow** in the Actions tab. It:
    - builds and tests once,
    - publishes self-contained single-file exes for `win-x64` and `win-arm64`,
    - runs a smoke test against the `win-x64` build (starts it, sends an MCP `initialize` request over stdio, confirms a response with `serverInfo` comes back) — this is what actually proves the published single-file exe works, not just that it compiles,
    - hashes each asset (SHA-256),
    - creates a GitHub Release titled with the tag and the date, such as `v0.2.0 (January 5, 2027)`, with all four files attached and notes that name the bundled .NET runtime.
 
-5. **Confirm the release** has:
+4. **Confirm the release** has:
 
    ```
    StickyNotesMcp-win-x64.exe
@@ -42,7 +41,9 @@ The tag is the version. No project file needs a bump first. Follow [SemVer](http
    StickyNotesMcp-win-arm64.exe.sha256
    ```
 
-6. Sanity-check the README's download instructions still match — filenames in particular, since the workflow file names the assets, not the README.
+5. Sanity-check the README's download instructions still match — filenames in particular, since the workflow file names the assets, not the README.
+
+6. In [CHANGELOG.md](../CHANGELOG.md), move the `[Unreleased]` entries under the new version and its date, such as `## [0.2.0] - 2027-01-05`, and open a PR.
 
 ## Notes
 

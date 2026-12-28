@@ -7,7 +7,7 @@
     <!-- Releases take their version from the tag. See docs/releasing.md. -->
     <Version>0.0.0-dev</Version>
     <Authors>Joe Rybacek</Authors>
-    <Description>Read-only MCP server exposing Windows Sticky Notes.</Description>
+    <Description>A read-only MCP server for the notes in your Windows Sticky Notes app.</Description>
     <RepositoryUrl>https://github.com/jrybacek/windows-sticky-notes-mcp</RepositoryUrl>
     <SatelliteResourceLanguages>en</SatelliteResourceLanguages>
     <RuntimeIdentifiers>win-x64;win-arm64</RuntimeIdentifiers>

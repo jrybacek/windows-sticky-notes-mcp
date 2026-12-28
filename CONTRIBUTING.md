@@ -40,7 +40,7 @@ See [docs/architecture.md](docs/architecture.md) for the layers and the copy-the
 ## Conventions
 
 - **Interface-first / SOLID.** Consumers depend on interfaces (`INoteService`, `INoteRepository`, `INoteTextCleanerService`), not concrete types, so each piece is independently testable. Follow this pattern for new components.
-- **Warnings fail the build** in `src\`, including SonarAnalyzer's. Shared settings are in [src/Directory.Build.props](src/Directory.Build.props) and [.editorconfig](.editorconfig).
+- **Warnings fail the build**, including SonarAnalyzer's. Shared settings are in [src/Directory.Build.props](src/Directory.Build.props) and [.editorconfig](.editorconfig).
 - **No comments in C# code.** Put what a comment would say in a name, and the reason for a decision in [docs/architecture.md](docs/architecture.md).
 - **Never write to STDOUT.** STDOUT is the MCP JSON-RPC channel. A stray `Console.WriteLine` (or any library that logs to stdout by default) silently corrupts the protocol stream and the client will fail to see the server register, with no obvious error. [Program.cs](src/StickyNotesMcp.Server/Program.cs) removes the default loggers and sends every level to STDERR.
 - **Add unit tests** for new behavior, following the existing patterns in `tests/` (xUnit, and a temporary SQLite file for repository tests).
@@ -51,7 +51,7 @@ Commits use gitmoji + a Conventional Commits-style scope, e.g.:
 
 ```
 ✨ feat(data): implement copy-then-read strategy for Sticky Notes DB
-🧪 test: add unit tests for NoteTextCleaner and StickyNoteRepository
+🧪 test: add unit tests for NoteTextCleanerService and NoteRepository
 📝 docs: add README, architecture, configuration, privacy, and troubleshooting documentation
 ```
 

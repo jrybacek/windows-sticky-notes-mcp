@@ -4,5 +4,5 @@ namespace StickyNotesMcp.Application.Interfaces;
 
 public interface INoteService
 {
-    Task<IReadOnlyList<NoteModel>> GetNoteList(CancellationToken cancellationToken);
+    Task<IReadOnlyList<NoteModel>> GetActiveNoteList(CancellationToken cancellationToken);
 }

@@ -7,7 +7,7 @@ namespace StickyNotesMcp.Application.Services;
 
 public sealed class NoteService(INoteRepository noteRepository, IMapper mapper) : INoteService
 {
-    public async Task<IReadOnlyList<NoteModel>> GetNoteList(CancellationToken cancellationToken)
+    public async Task<IReadOnlyList<NoteModel>> GetActiveNoteList(CancellationToken cancellationToken)
     {
         return mapper.Map<List<NoteModel>>(await noteRepository.GetActiveNoteListAsync(cancellationToken));
     }

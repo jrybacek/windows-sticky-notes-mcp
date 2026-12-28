@@ -29,7 +29,9 @@ internal sealed class DatabaseSnapshot(ILogger logger) : IDisposable
 
             if (File.Exists(source))
             {
-                File.Copy(source, Path.Combine(_directory, fileName));
+                var copy = Path.Combine(_directory, fileName);
+                File.Copy(source, copy);
+                File.SetAttributes(copy, FileAttributes.Normal);
             }
         }
 

@@ -19,21 +19,18 @@ internal sealed class NoteDatabase : IDisposable
         var database = new NoteDatabase();
         using var context = new NoteRowContext(Path.Combine(database.Directory, database.FileName));
         context.Database.EnsureCreated();
-        context.AddRange(rowList);
+        context.NoteRows.AddRange(rowList);
         context.SaveChanges();
         return database;
     }
 
     private sealed class NoteRowContext(string databaseFilePath) : DbContext
     {
+        public DbSet<NoteRow> NoteRows => Set<NoteRow>();
+
         protected override void OnConfiguring(DbContextOptionsBuilder optionsBuilder)
         {
             optionsBuilder.UseSqlite($"Data Source={databaseFilePath};Pooling=False");
-        }
-
-        protected override void OnModelCreating(ModelBuilder modelBuilder)
-        {
-            modelBuilder.Entity<NoteRow>();
         }
     }
 }
