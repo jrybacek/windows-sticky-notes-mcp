@@ -411,12 +411,12 @@ resharper_use_collection_expression_highlighting = none
 [src/*/Mapper/*.cs]
 resharper_unused_type_global_highlighting = none
 
-[src/StickyNotesMcp.Core/Entities/**.cs]
+[src/StickyNotes.Core/Entities/**.cs]
 resharper_unused_auto_property_accessor_global_highlighting = none
 resharper_unused_member_global_highlighting = none
 
 # Entity Framework finds the DbSet properties by reflection.
-[src/StickyNotesMcp.Infrastructure/Data/*DbContext.cs]
+[src/StickyNotes.Infrastructure/Data/*DbContext.cs]
 resharper_unused_member_global_highlighting = none
 
 [src/*/{Models,ViewModels}/Base/*.cs]

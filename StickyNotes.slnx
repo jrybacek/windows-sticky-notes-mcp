@@ -1,0 +1,12 @@
+<Solution>
+  <Folder Name="/src/">
+    <Project Path="src/StickyNotes.Application/StickyNotes.Application.csproj" />
+    <Project Path="src/StickyNotes.Core/StickyNotes.Core.csproj" />
+    <Project Path="src/StickyNotes.Infrastructure/StickyNotes.Infrastructure.csproj" />
+    <Project Path="src/StickyNotes.Mcp/StickyNotes.Mcp.csproj" />
+  </Folder>
+  <Folder Name="/test/">
+    <Project Path="test/StickyNotes.Infrastructure.Tests/StickyNotes.Infrastructure.Tests.csproj" />
+    <Project Path="test/StickyNotes.Mcp.Tests/StickyNotes.Mcp.Tests.csproj" />
+  </Folder>
+</Solution>

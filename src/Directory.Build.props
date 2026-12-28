@@ -1,5 +1,5 @@
 <Project>
-  <!-- Applies to every project under src/, and to the tests, which import it. -->
+  <!-- Applies to every project under src/. test/Directory.Build.props imports it. -->
   <PropertyGroup>
     <TargetFramework>net10.0</TargetFramework>
     <ImplicitUsings>enable</ImplicitUsings>

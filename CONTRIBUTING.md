@@ -13,37 +13,37 @@ Thanks for considering a contribution to StickyNotesMcp. This covers building fr
 git clone https://github.com/jrybacek/windows-sticky-notes-mcp.git
 cd windows-sticky-notes-mcp
 
-dotnet build src\StickyNotesMcp.slnx -c Release
-dotnet test src\StickyNotesMcp.slnx -c Release
+dotnet build StickyNotes.slnx -c Release
+dotnet test StickyNotes.slnx -c Release
 ```
 
-The solution file (`StickyNotesMcp.slnx`) lives in `src\`, not the repo root — always point `dotnet build`/`dotnet test` at it explicitly rather than running from the repo root.
+The solution file (`StickyNotes.slnx`) is in the repo root, the projects are in `src\`, and each project's tests are in `test\<project>.Tests`.
 
-The built exe lands at `src\StickyNotesMcp.Server\bin\Release\net10.0\StickyNotesMcp.exe`. Point your MCP client at that path the same way the README points it at a downloaded release asset (see [README.md](README.md#2-connect-your-client)).
+The `StickyNotes.Mcp` project builds an exe called `StickyNotesMcp.exe`, the name releases use. It lands at `src\StickyNotes.Mcp\bin\Release\net10.0\StickyNotesMcp.exe`. Point your MCP client at that path the same way the README points it at a downloaded release asset (see [README.md](README.md#2-connect-your-client)).
 
 ## Publishing a release build locally
 
 To reproduce exactly what the release workflow ships:
 
 ```powershell
-dotnet publish src\StickyNotesMcp.Server\StickyNotesMcp.Server.csproj -c Release -r win-x64 -o .\publish
+dotnet publish src\StickyNotes.Mcp\StickyNotes.Mcp.csproj -c Release -r win-x64 -o .\publish
 ```
 
-This produces a self-contained, single-file `StickyNotesMcp.exe` in `.\publish`. The `-r <rid>` flag is what triggers the single-file/self-contained settings in [src/StickyNotesMcp.Server/StickyNotesMcp.Server.csproj](src/StickyNotesMcp.Server/StickyNotesMcp.Server.csproj) — a plain `dotnet build`/`dotnet publish` without a runtime identifier stays framework-dependent and multi-file, which is what you want for day-to-day development.
+This produces a self-contained, single-file `StickyNotesMcp.exe` in `.\publish`. The `-r <rid>` flag is what triggers the single-file/self-contained settings in [src/StickyNotes.Mcp/StickyNotes.Mcp.csproj](src/StickyNotes.Mcp/StickyNotes.Mcp.csproj) — a plain `dotnet build`/`dotnet publish` without a runtime identifier stays framework-dependent and multi-file, which is what you want for day-to-day development.
 
 Supported RIDs for release assets: `win-x64`, `win-arm64`.
 
 ## Project layout
 
-See [docs/architecture.md](docs/architecture.md) for the layers and the copy-then-read design. In short: `StickyNotesMcp.Core` holds the `Note` entity and the interfaces, `StickyNotesMcp.Application` the `NoteService`, `StickyNotesMcp.Infrastructure` the database, and `StickyNotesMcp.Server` the host and the MCP tool.
+See [docs/architecture.md](docs/architecture.md) for the layers and the copy-then-read design. In short: `StickyNotes.Core` holds the `Note` entity and the interfaces, `StickyNotes.Application` the `NoteService`, `StickyNotes.Infrastructure` the database, and `StickyNotes.Mcp` the host and the MCP tool.
 
 ## Conventions
 
 - **Interface-first / SOLID.** Consumers depend on interfaces (`INoteService`, `INoteRepository`, `INoteTextCleanerService`), not concrete types, so each piece is independently testable. Follow this pattern for new components.
 - **Warnings fail the build**, including SonarAnalyzer's. Shared settings are in [src/Directory.Build.props](src/Directory.Build.props) and [.editorconfig](.editorconfig).
 - **No comments in C# code.** Put what a comment would say in a name, and the reason for a decision in [docs/architecture.md](docs/architecture.md).
-- **Never write to STDOUT.** STDOUT is the MCP JSON-RPC channel. A stray `Console.WriteLine` (or any library that logs to stdout by default) silently corrupts the protocol stream and the client will fail to see the server register, with no obvious error. [Program.cs](src/StickyNotesMcp.Server/Program.cs) removes the default loggers and sends every level to STDERR.
-- **Add unit tests** for new behavior, following the existing patterns in `tests/` (xUnit, and a temporary SQLite file for repository tests).
+- **Never write to STDOUT.** STDOUT is the MCP JSON-RPC channel. A stray `Console.WriteLine` (or any library that logs to stdout by default) silently corrupts the protocol stream and the client will fail to see the server register, with no obvious error. [Program.cs](src/StickyNotes.Mcp/Program.cs) removes the default loggers and sends every level to STDERR.
+- **Add unit tests** for new behavior, in the `test/` project named after the one you changed, following the existing patterns (xUnit, and a temporary SQLite file for repository tests).
 
 ## Commit style
 
@@ -59,7 +59,7 @@ Commits use gitmoji + a Conventional Commits-style scope, e.g.:
 
 1. Create a branch off `main`.
 2. Make your change, with tests where it makes sense.
-3. Make sure `dotnet test src\StickyNotesMcp.slnx -c Release` passes locally — the same command CI runs.
+3. Make sure `dotnet test StickyNotes.slnx -c Release` passes locally — the same command CI runs.
 4. Open a pull request against `main`. CI (`.github/workflows/ci.yml`) builds and tests on Windows automatically.
 
 ## Cutting a release

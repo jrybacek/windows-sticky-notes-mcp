@@ -34,15 +34,13 @@ jobs:
           }
           "version=$ver" >> $env:GITHUB_OUTPUT
 
-      # The .slnx solution lives in src/, not the repo root - `dotnet test` from the
-      # working directory would fail with "no project found" otherwise.
       - name: Test
         if: matrix.rid == 'win-x64'
-        run: dotnet test src/StickyNotesMcp.slnx -c Release
+        run: dotnet test StickyNotes.slnx -c Release
 
       - name: Publish
         run: >
-          dotnet publish src/StickyNotesMcp.Server/StickyNotesMcp.Server.csproj -c Release -r ${{ matrix.rid }}
+          dotnet publish src/StickyNotes.Mcp/StickyNotes.Mcp.csproj -c Release -r ${{ matrix.rid }}
           -p:Version=${{ steps.version.outputs.version }}
           -o publish
 
@@ -52,7 +50,7 @@ jobs:
         id: runtime
         shell: pwsh
         run: |
-          $packs = dotnet msbuild src/StickyNotesMcp.Server/StickyNotesMcp.Server.csproj -t:ResolveFrameworkReferences -p:RuntimeIdentifier=${{ matrix.rid }} -getItem:RuntimePack | ConvertFrom-Json
+          $packs = dotnet msbuild src/StickyNotes.Mcp/StickyNotes.Mcp.csproj -t:ResolveFrameworkReferences -p:RuntimeIdentifier=${{ matrix.rid }} -getItem:RuntimePack | ConvertFrom-Json
           $version = ($packs.Items.RuntimePack | Where-Object FrameworkName -eq 'Microsoft.NETCore.App').NuGetPackageVersion
           if (-not $version) { throw 'Could not read the bundled .NET runtime version' }
           "${{ matrix.rid }}=$version" >> $env:GITHUB_OUTPUT
