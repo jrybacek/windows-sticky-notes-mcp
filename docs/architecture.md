@@ -12,9 +12,9 @@ Dependencies point inward only. Core references nothing, Application and Infrast
 
 | Project | Holds |
 | --- | --- |
-| `StickyNotes.Core` | The `Note` entity, and the interfaces for everything outside: `INoteRepository` and `INoteTextCleanerService`. |
+| `StickyNotes.Core` | The `Note` entity, and `INoteRepository`, the interface for reading notes. |
 | `StickyNotes.Application` | `NoteService`, the rules for every source of notes: it leaves out blank ones, sorts the newest first and returns `NoteModel`s. |
-| `StickyNotes.Infrastructure` | `NoteRepository`, which copies and queries the database with EF Core (LINQ, no raw SQL). `StickyNotesDbContext`, `DatabaseSnapshot` for the copy, `NoteTextCleanerService` for the app's formatting codes, and `StickyNotesOptions` for the database location. |
+| `StickyNotes.Infrastructure` | `NoteRepository`, which copies and queries the database with EF Core (LINQ, no raw SQL). It also removes the app's formatting codes. `StickyNotesDbContext`, `DatabaseSnapshot` for the copy, and `StickyNotesOptions` for the database location. |
 | `StickyNotes.Mcp` | `Program.cs`, the `get_sticky_notes` tool in `StickyNotesTools`, and `NoteViewModel`, the shape clients receive. |
 
 `AddApplication` and `AddInfrastructure` register each layer's own classes. When the server starts, it checks that every registered class can be made and that the mappings are complete.
@@ -38,4 +38,4 @@ Sticky Notes 6.x stores a note's text with control words, a little like RTF:
 \id=<guid> \b bold \b0 \ul underline \ul0 \i italic \i0 \l list-bullet
 ```
 
-A control word is a backslash, letters, optional digits (`\b0`) and an optional value (`\id=<guid>`) that ends at a space or the next backslash. Real newlines separate blocks. `NoteTextCleanerService` removes the control words and the extra spaces they leave, and keeps the line breaks.
+A control word is a backslash, letters, optional digits (`\b0`) and an optional value (`\id=<guid>`) that ends at a space or the next backslash. Real newlines separate blocks. `NoteRepository` removes the control words and the extra spaces they leave, and keeps the line breaks.

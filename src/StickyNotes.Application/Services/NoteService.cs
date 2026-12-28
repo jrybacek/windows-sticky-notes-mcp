@@ -7,9 +7,9 @@ namespace StickyNotes.Application.Services;
 
 public sealed class NoteService(INoteRepository noteRepository, IMapper mapper) : INoteService
 {
-    public async Task<IReadOnlyList<NoteModel>> GetActiveNoteList(CancellationToken cancellationToken)
+    public async Task<IReadOnlyList<NoteModel>> GetNoteList(CancellationToken cancellationToken)
     {
-        var noteList = await noteRepository.GetActiveNoteListAsync(cancellationToken);
+        var noteList = await noteRepository.GetNoteListAsync(cancellationToken);
         var sortedNoteList = noteList
             .Where(n => !string.IsNullOrWhiteSpace(n.Text))
             .OrderByDescending(n => n.UpdatedAt)

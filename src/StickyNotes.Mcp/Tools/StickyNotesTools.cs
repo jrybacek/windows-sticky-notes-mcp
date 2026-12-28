@@ -14,6 +14,6 @@ public sealed class StickyNotesTools(INoteService noteService, IMapper mapper)
         "Returns the user's current (non-deleted) Windows Sticky Notes as structured JSON (text + last-updated timestamp), most-recently-updated first. Read-only.")]
     public async Task<IReadOnlyList<NoteViewModel>> GetStickyNotes(CancellationToken cancellationToken)
     {
-        return mapper.Map<List<NoteViewModel>>(await noteService.GetActiveNoteList(cancellationToken));
+        return mapper.Map<List<NoteViewModel>>(await noteService.GetNoteList(cancellationToken));
     }
 }

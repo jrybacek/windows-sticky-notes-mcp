@@ -13,12 +13,12 @@ public class NoteServiceTests
     private readonly MapperConfiguration _mapperConfiguration = new(c => c.AddMaps(typeof(NoteService).Assembly));
 
     [Fact]
-    public async Task GetActiveNoteList_CopiesEveryDetailOfTheNote()
+    public async Task GetNoteList_CopiesEveryDetailOfTheNote()
     {
         var note = CreateNote("Buy milk", Newer);
         note.CreatedAt = Older;
 
-        var noteList = await CreateService(note).GetActiveNoteList(CancellationToken.None);
+        var noteList = await CreateService(note).GetNoteList(CancellationToken.None);
 
         var model = Assert.Single(noteList);
         Assert.Equal(note.Id, model.Id);
@@ -31,30 +31,30 @@ public class NoteServiceTests
     [Theory]
     [InlineData("")]
     [InlineData("  \n ")]
-    public async Task GetActiveNoteList_LeavesOutBlankNotes(string blankText)
+    public async Task GetNoteList_LeavesOutBlankNotes(string blankText)
     {
         var service = CreateService(CreateNote(blankText, Newer), CreateNote("Buy milk", Older));
 
-        var noteList = await service.GetActiveNoteList(CancellationToken.None);
+        var noteList = await service.GetNoteList(CancellationToken.None);
 
         Assert.Equal("Buy milk", Assert.Single(noteList).Text);
     }
 
     [Fact]
-    public async Task GetActiveNoteList_NoNotes_ReturnsAnEmptyList()
+    public async Task GetNoteList_NoNotes_ReturnsAnEmptyList()
     {
-        Assert.Empty(await CreateService().GetActiveNoteList(CancellationToken.None));
+        Assert.Empty(await CreateService().GetNoteList(CancellationToken.None));
     }
 
     [Fact]
-    public async Task GetActiveNoteList_SortsNewestFirst_AndNotesWithNoTimeLast()
+    public async Task GetNoteList_SortsNewestFirst_AndNotesWithNoTimeLast()
     {
         var service = CreateService(
             CreateNote("no time", null),
             CreateNote("older", Older),
             CreateNote("newer", Newer));
 
-        var noteList = await service.GetActiveNoteList(CancellationToken.None);
+        var noteList = await service.GetNoteList(CancellationToken.None);
 
         Assert.Equal(new[] { "newer", "older", "no time" }, noteList.Select(n => n.Text));
     }
@@ -79,7 +79,7 @@ public class NoteServiceTests
 
     private sealed class FakeNoteRepository(IReadOnlyList<Note> noteList) : INoteRepository
     {
-        public Task<IReadOnlyList<Note>> GetActiveNoteListAsync(CancellationToken cancellationToken)
+        public Task<IReadOnlyList<Note>> GetNoteListAsync(CancellationToken cancellationToken)
         {
             return Task.FromResult(noteList);
         }
