@@ -1,6 +1,6 @@
 <Project>
-  <!-- Applies to every project under test/, on top of the shared settings in src/. -->
-  <Import Project="..\src\Directory.Build.props" />
+  <!-- Applies to every project under test/, on top of the shared settings in the root. -->
+  <Import Project="..\Directory.Build.props" />
 
   <PropertyGroup>
     <!-- The recommended rules forbid underscores in test names. -->

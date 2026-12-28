@@ -40,7 +40,7 @@ See [docs/architecture.md](docs/architecture.md) for the layers and the copy-the
 ## Conventions
 
 - **Interface-first / SOLID.** Consumers depend on interfaces (`INoteService`, `INoteRepository`), not concrete types, so each piece is independently testable. Follow this pattern for new components.
-- **Warnings fail the build**, including SonarAnalyzer's. Shared settings are in [src/Directory.Build.props](src/Directory.Build.props) and [.editorconfig](.editorconfig).
+- **Warnings fail the build**, including SonarAnalyzer's. Shared settings are in [Directory.Build.props](Directory.Build.props) and [.editorconfig](.editorconfig).
 - **No comments in C# code.** Put what a comment would say in a name, and the reason for a decision in [docs/architecture.md](docs/architecture.md).
 - **Never write to STDOUT.** STDOUT is the MCP JSON-RPC channel. A stray `Console.WriteLine` (or any library that logs to stdout by default) silently corrupts the protocol stream and the client will fail to see the server register, with no obvious error. [Program.cs](src/StickyNotes.Mcp/Program.cs) removes the default loggers and sends every level to STDERR.
 - **Add unit tests** for new behavior, in the `test/` project named after the one you changed, following the existing patterns (xUnit, and a temporary SQLite file for repository tests).
