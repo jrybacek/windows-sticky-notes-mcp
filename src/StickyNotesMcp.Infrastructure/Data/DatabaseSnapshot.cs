@@ -22,19 +22,20 @@ internal sealed class DatabaseSnapshot(ILogger logger) : IDisposable
 
     public string Copy(string sourceDirectory, string databaseFileName)
     {
+        var databaseFilePath = Path.Combine(_directory, Path.GetFileName(databaseFileName));
+
         foreach (var suffix in FileSuffixList)
         {
-            var fileName = databaseFileName + suffix;
-            var source = Path.Combine(sourceDirectory, fileName);
+            var source = Path.Combine(sourceDirectory, databaseFileName + suffix);
 
             if (File.Exists(source))
             {
-                var copy = Path.Combine(_directory, fileName);
+                var copy = databaseFilePath + suffix;
                 File.Copy(source, copy);
                 File.SetAttributes(copy, FileAttributes.Normal);
             }
         }
 
-        return Path.Combine(_directory, databaseFileName);
+        return databaseFilePath;
     }
 }

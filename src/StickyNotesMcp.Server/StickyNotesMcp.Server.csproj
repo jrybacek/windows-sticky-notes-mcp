@@ -19,6 +19,7 @@
        PackAsTool only affects packing/`dotnet tool install`, so it doesn't interact with
        the RID-conditioned self-contained publish settings below. -->
   <PropertyGroup>
+    <IsPackable>true</IsPackable>
     <PackAsTool>true</PackAsTool>
     <ToolCommandName>sticky-notes-mcp</ToolCommandName>
     <PackageId>StickyNotesMcp</PackageId>
