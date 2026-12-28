@@ -36,7 +36,9 @@ public sealed class StickyNoteRepository(
         var connectionString = new SqliteConnectionStringBuilder
         {
             DataSource = snapshot.DatabaseFilePath,
-            Mode = SqliteOpenMode.ReadOnly
+            Mode = SqliteOpenMode.ReadOnly,
+            // A pooled connection keeps the file open, so the snapshot could not be deleted.
+            Pooling = false
         }.ToString();
 
         var contextOptions = new DbContextOptionsBuilder<StickyNotesDbContext>()
