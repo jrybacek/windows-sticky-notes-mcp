@@ -1,8 +1,19 @@
 # StickyNotesMcp
 
-A read-only [Model Context Protocol](https://modelcontextprotocol.io) server that reads the **real** Windows Sticky Notes database — the live `plum.sqlite` that the Microsoft Sticky Notes app actually writes to, not a mock or a separate text file like most "sticky notes MCP" demos. It exposes your actual, Microsoft-account-synced notes to MCP clients like Claude Desktop, Claude Code, and Codex, so an AI assistant can read your notes and help you act on them.
+A read-only MCP server for the notes in your Windows Sticky Notes app.
 
-## Features
+This [Model Context Protocol](https://modelcontextprotocol.io) server reads the **real** Windows Sticky Notes database — the live `plum.sqlite` that the Microsoft Sticky Notes app actually writes to, not a mock or a separate text file like most "sticky notes MCP" demos. It exposes your actual, Microsoft-account-synced notes to MCP clients like Claude Desktop, Claude Code, and Codex, so an AI assistant can read your notes and help you act on them.
+
+## Table of Contents
+
+- [Background](#background)
+- [Install](#install)
+- [Usage](#usage)
+- [Documentation](#documentation)
+- [Contributing](#contributing)
+- [License](#license)
+
+## Background
 
 - Exposes a single read-only tool, **`get_sticky_notes`**, over stdio.
 - Reads the **real** Microsoft Sticky Notes database (`plum.sqlite`), not a mock store.
@@ -10,14 +21,14 @@ A read-only [Model Context Protocol](https://modelcontextprotocol.io) server tha
 - **Safe by design:** copy-then-read (never opens the live DB except to copy it) and strictly read-only.
 - SOLID .NET 10 codebase with unit tests.
 
-## Requirements
+## Install
+
+### Requirements
 
 - Windows with the Microsoft Sticky Notes app installed (schema verified against version **6.x**).
 - An MCP client (Claude Desktop, Claude Code, Codex CLI, etc.).
 
 No .NET runtime install is required — the prebuilt release below is self-contained.
-
-## Installation
 
 ### 1. Download
 
@@ -137,13 +148,19 @@ args = []
 
 Restart Codex, then confirm the server is connected (`/mcp` in the Codex CLI, or check its MCP status output).
 
-### 3. Verify
+## Usage
 
-Ask your assistant *"What's on my sticky notes?"* — it should call `get_sticky_notes` and return your current notes.
+Ask your assistant *"What's on my sticky notes?"* — it should call `get_sticky_notes` and return your current notes:
+
+```json
+[
+  { "text": "Buy milk", "updatedAt": "2026-12-27T15:04:05+00:00" }
+]
+```
 
 ## Documentation
 
-- [Architecture](docs/architecture.md) — the safe copy-then-read strategy and the SOLID component design.
+- [Architecture](docs/architecture.md) — the safe copy-then-read strategy and the layered design.
 - [Configuration](docs/configuration.md) — database location options and customizing the schema for other Sticky Notes versions.
 - [Privacy & scope](docs/privacy-and-scope.md) — what the server deliberately does *not* do, and how your note data flows.
 - [Troubleshooting](docs/troubleshooting.md) — garbled output, resurfacing notes, registration failures, "database not found".
@@ -155,6 +172,6 @@ Want to build from source, run the tests, or open a PR? See [CONTRIBUTING.md](CO
 
 ## License
 
-MIT — see [LICENSE](LICENSE).
+MIT © Joe Rybacek — see [LICENSE](LICENSE).
 
 Not affiliated with or endorsed by Microsoft. Reads an undocumented local database whose format may change without notice in any Sticky Notes update. Provided as-is; verify against your own data before depending on it.

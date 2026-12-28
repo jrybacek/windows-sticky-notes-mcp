@@ -19,30 +19,31 @@ dotnet test src\StickyNotesMcp.slnx -c Release
 
 The solution file (`StickyNotesMcp.slnx`) lives in `src\`, not the repo root — always point `dotnet build`/`dotnet test` at it explicitly rather than running from the repo root.
 
-The built exe lands at `src\bin\Release\net10.0\StickyNotesMcp.exe`. Point your MCP client at that path the same way the README points it at a downloaded release asset (see [README.md](README.md#2-connect-your-client)).
+The built exe lands at `src\StickyNotesMcp.Server\bin\Release\net10.0\StickyNotesMcp.exe`. Point your MCP client at that path the same way the README points it at a downloaded release asset (see [README.md](README.md#2-connect-your-client)).
 
 ## Publishing a release build locally
 
 To reproduce exactly what the release workflow ships:
 
 ```powershell
-dotnet publish src\StickyNotesMcp.csproj -c Release -r win-x64 -o .\publish
+dotnet publish src\StickyNotesMcp.Server\StickyNotesMcp.Server.csproj -c Release -r win-x64 -o .\publish
 ```
 
-This produces a self-contained, single-file `StickyNotesMcp.exe` in `.\publish`. The `-r <rid>` flag is what triggers the single-file/self-contained settings in [src/StickyNotesMcp.csproj](src/StickyNotesMcp.csproj) — a plain `dotnet build`/`dotnet publish` without a runtime identifier stays framework-dependent and multi-file, which is what you want for day-to-day development.
+This produces a self-contained, single-file `StickyNotesMcp.exe` in `.\publish`. The `-r <rid>` flag is what triggers the single-file/self-contained settings in [src/StickyNotesMcp.Server/StickyNotesMcp.Server.csproj](src/StickyNotesMcp.Server/StickyNotesMcp.Server.csproj) — a plain `dotnet build`/`dotnet publish` without a runtime identifier stays framework-dependent and multi-file, which is what you want for day-to-day development.
 
 Supported RIDs for release assets: `win-x64`, `win-arm64`.
 
 ## Project layout
 
-See [docs/architecture.md](docs/architecture.md) for the component responsibilities and the copy-then-read design. In short: `Program.cs` wires up DI, `Data/` handles the safe database snapshot, `Repositories/` and `Services/` do the read/clean logic, and `Tools/StickyNotesTools.cs` is the single MCP tool surface.
+See [docs/architecture.md](docs/architecture.md) for the layers and the copy-then-read design. In short: `StickyNotesMcp.Core` holds the `Note` entity and the interfaces, `StickyNotesMcp.Application` the `NoteService`, `StickyNotesMcp.Infrastructure` the database, and `StickyNotesMcp.Server` the host and the MCP tool.
 
 ## Conventions
 
-- **Interface-first / SOLID.** Consumers depend on interfaces (`IStickyNoteRepository`, `INoteTextCleaner`, `IDatabaseSnapshotFactory`), not concrete types, so each piece is independently testable. Follow this pattern for new components.
-- **Nullable and implicit usings are enabled** project-wide — write code that's clean under both.
-- **Never write to STDOUT.** STDOUT is the MCP JSON-RPC channel. A stray `Console.WriteLine` (or any library that logs to stdout by default) silently corrupts the protocol stream and the client will fail to see the server register, with no obvious error. All logging goes to STDERR — see the comment at the top of [src/Program.cs](src/Program.cs).
-- **Add unit tests** for new behavior, following the existing patterns in `tests/` (xUnit, in-memory/temp SQLite for repository tests).
+- **Interface-first / SOLID.** Consumers depend on interfaces (`INoteService`, `INoteRepository`, `INoteTextCleanerService`), not concrete types, so each piece is independently testable. Follow this pattern for new components.
+- **Warnings fail the build** in `src\`, including SonarAnalyzer's. Shared settings are in [src/Directory.Build.props](src/Directory.Build.props) and [.editorconfig](.editorconfig).
+- **No comments in C# code.** Put what a comment would say in a name, and the reason for a decision in [docs/architecture.md](docs/architecture.md).
+- **Never write to STDOUT.** STDOUT is the MCP JSON-RPC channel. A stray `Console.WriteLine` (or any library that logs to stdout by default) silently corrupts the protocol stream and the client will fail to see the server register, with no obvious error. [Program.cs](src/StickyNotesMcp.Server/Program.cs) removes the default loggers and sends every level to STDERR.
+- **Add unit tests** for new behavior, following the existing patterns in `tests/` (xUnit, and a temporary SQLite file for repository tests).
 
 ## Commit style
 

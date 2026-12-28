@@ -15,7 +15,7 @@ If you're running a build from source, an `appsettings.json` next to the exe wor
 
 ## Customizing the schema (if your version differs)
 
-The schema has changed across Sticky Notes versions. The table and column names are verified against 6.x and declared as Data Annotations on [`src/Entities/NoteEntity.cs`](../src/Entities/NoteEntity.cs) (`[Table("Note")]`, `[Column("Text")]`, etc.). If your install differs, edit those attributes and rebuild — this requires building from source; see [CONTRIBUTING.md](../CONTRIBUTING.md).
+The schema has changed across Sticky Notes versions. The table and column names are verified against 6.x and come from [`src/StickyNotesMcp.Core/Entities/Note.cs`](../src/StickyNotesMcp.Core/Entities/Note.cs) and its base classes: `[Table("Note")]` names the table, and each property has its column's name (`Id`, `Text`, `CreatedAt`, `UpdatedAt`, `DeletedAt`). If your install differs, change `[Table]` or add a `[Column("...")]` attribute, and rebuild — this requires building from source; see [CONTRIBUTING.md](../CONTRIBUTING.md).
 
 ## Inspecting your own schema
 
