@@ -71,7 +71,8 @@ public class NoteRepositoryTests
         Assert.Equal("other", changedContext.NoteRows.Single().Text);
         Assert.Empty(changedContext.Media);
         Assert.False(File.Exists(picture));
-        Assert.True(File.Exists(Path.Combine(database.Directory, "mcp-backup", "a.png")));
+        var backup = Assert.Single(Directory.GetDirectories(database.Directory, "mcp-backup-*"));
+        Assert.True(File.Exists(Path.Combine(backup, "a.png")));
         Assert.Equal(
             $$"""[{"type":"deltasync"},{"type":"delete","localNoteId":"{{row.Id}}","remoteNoteId":"remote"}]""",
             GetQueue(database));

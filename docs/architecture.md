@@ -2,7 +2,7 @@
 
 ## How it reads safely
 
-The Sticky Notes DB runs in WAL mode and the app keeps it open. To avoid lock contention or inconsistent reads, the server **copies** `plum.sqlite` (plus its `-wal` and `-shm` sidecars — the most recent edits often live in the WAL) to a temp directory, opens the copy **read-only**, queries it, and deletes the copy. It never opens the live database for anything but a file copy.
+The Sticky Notes DB runs in WAL mode and the app keeps it open. To avoid lock contention or inconsistent reads, the server **copies** `plum.sqlite` (plus its `-wal` file, where the most recent edits often live) to a temp directory, opens the copy **read-only**, queries it, and deletes the copy. It never opens the live database for anything but a file copy.
 
 The copy is opened without connection pooling. A pooled connection keeps the file open after the query, so Windows would refuse to delete the copy and your notes would stay in the temp folder.
 
@@ -13,7 +13,7 @@ The Sticky Notes app keeps your notes in memory. It ignores changes made to the 
 1. **Try it on a copy.** A request that can't work, such as text that isn't in the note, fails here, and the app never closes.
 2. **Wait** until the app has been open, and has saved nothing, for three seconds, and there was no keyboard or mouse input for two. The app can take a second to save what you type.
 3. **Close the app**, lock the database, check the change against it, and copy it to a new backup.
-4. **Change the note**, and add the change to the app's own upload queue, in the same transaction. The new backup then replaces the old one in `mcp-backup`, next to the database.
+4. **Change the note**, and add the change to the app's own upload queue, in the same transaction. Once it's saved, the older backup is deleted. Backups are in dated `mcp-backup-…` folders, next to the database.
 5. **Open the app again**, even if the change failed. If someone opened it in the meantime, it's closed first, so that it reads the change.
 
 The upload queue is `OutboundQueueJson` in the `SyncState` table:

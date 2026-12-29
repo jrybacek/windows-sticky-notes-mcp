@@ -29,17 +29,20 @@ internal sealed class StickyNotesAppService(
         var wasRunning = IsRunning();
         var isOpen = true;
 
+        if (!await CloseAsync())
+        {
+            throw new NoteOperationException("Sticky Notes couldn't be closed, so nothing was changed.");
+        }
+
         try
         {
-            await CloseAsync();
             await action();
         }
         finally
         {
             if (wasRunning || IsRunning())
             {
-                await CloseAsync();
-                isOpen = await OpenAsync();
+                isOpen = await CloseAsync() && await OpenAsync();
             }
         }
 
@@ -50,7 +53,7 @@ internal sealed class StickyNotesAppService(
         }
     }
 
-    private static async Task CloseAsync()
+    private static async Task<bool> CloseAsync()
     {
         var stopwatch = Stopwatch.StartNew();
 
@@ -58,7 +61,7 @@ internal sealed class StickyNotesAppService(
         {
             if (stopwatch.Elapsed > StartTimeout)
             {
-                throw new NoteOperationException("Sticky Notes couldn't be closed, so nothing was changed.");
+                return false;
             }
 
             foreach (var process in GetProcessList())
@@ -71,6 +74,8 @@ internal sealed class StickyNotesAppService(
 
             await Task.Delay(PollInterval);
         }
+
+        return true;
     }
 
     private static List<Process> GetProcessList()

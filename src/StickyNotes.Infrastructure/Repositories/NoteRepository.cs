@@ -8,6 +8,7 @@ using StickyNotes.Infrastructure.Configuration;
 using StickyNotes.Infrastructure.Data;
 using StickyNotes.Infrastructure.Formatting;
 using System.Data.Common;
+using System.Globalization;
 using System.Text.Json;
 using System.Text.Json.Nodes;
 
@@ -18,12 +19,10 @@ public sealed class NoteRepository(
     IStickyNotesAppService stickyNotesAppService,
     ILogger<NoteRepository> logger) : INoteRepository
 {
+    private const string BackupPrefix = "mcp-backup";
+
     private readonly string _databaseFileName = options.Value.DatabaseFileName;
     private readonly string _sourceDirectory = options.Value.ResolveSourceDirectory();
-
-    private string BackupDirectory => Path.Combine(_sourceDirectory, "mcp-backup");
-
-    private string NewBackupDirectory => $"{BackupDirectory}.new";
 
     public async Task<Note> CreateNoteAsync(string text, CancellationToken cancellationToken)
     {
@@ -132,16 +131,15 @@ public sealed class NoteRepository(
         return databaseFilePath;
     }
 
-    private void CopyToNewBackup(List<string> pictureList)
+    private void CopyToBackup(string backupDirectory, List<string> pictureList)
     {
-        DeleteDirectory(NewBackupDirectory);
-        Directory.CreateDirectory(NewBackupDirectory);
+        Directory.CreateDirectory(backupDirectory);
         var databaseFileList = Directory.GetFiles(_sourceDirectory, $"{_databaseFileName}*")
             .Where(f => !f.EndsWith("-shm", StringComparison.Ordinal));
 
         foreach (var file in databaseFileList.Concat(pictureList))
         {
-            File.Copy(file, Path.Combine(NewBackupDirectory, Path.GetFileName(file)));
+            File.Copy(file, Path.Combine(backupDirectory, Path.GetFileName(file)));
         }
     }
 
@@ -161,13 +159,28 @@ public sealed class NoteRepository(
         return upload;
     }
 
-    private static void DeleteDirectory(string directory)
+    private void DeleteUnneeded(IEnumerable<string> pathList)
     {
-        if (Directory.Exists(directory))
+        foreach (var path in pathList)
         {
-            Directory.Delete(directory, true);
+            try
+            {
+                if (Directory.Exists(path))
+                {
+                    Directory.Delete(path, true);
+                }
+                else
+                {
+                    File.Delete(path);
+                }
+            }
+            catch (Exception e) when (e is IOException or UnauthorizedAccessException)
+            {
+                logger.LogWarning(e, "Could not delete {Path}.", path);
+            }
         }
     }
+
 
     private static string EditText(string? markup, string? oldText, string newText)
     {
@@ -184,20 +197,6 @@ public sealed class NoteRepository(
         }
 
         return editedMarkup;
-    }
-
-    private void FinishBackup(List<string> pictureList)
-    {
-        try
-        {
-            DeleteDirectory(BackupDirectory);
-            Directory.Move(NewBackupDirectory, BackupDirectory);
-            pictureList.ForEach(File.Delete);
-        }
-        catch (Exception e) when (e is IOException or UnauthorizedAccessException)
-        {
-            logger.LogWarning(e, "The change was saved, but tidying up after it failed.");
-        }
     }
 
     private static async Task<Note> GetNoteAsync(StickyNotesDbContext context, Guid id)
@@ -231,7 +230,7 @@ public sealed class NoteRepository(
 
         var localNoteId = note.Id.ToString();
         var queue = ReadQueue(syncState.OutboundQueueJson);
-        var waitingList = queue.Where(o => o!["localNoteId"]?.GetValue<string>() == localNoteId).ToList();
+        var waitingList = queue.Where(o => o?["localNoteId"]?.GetValue<string>() == localNoteId).ToList();
 
         if (type == "delete")
         {
@@ -242,7 +241,7 @@ public sealed class NoteRepository(
                 queue.Add(CreateUpload(type, localNoteId, note.RemoteId));
             }
         }
-        else if (!waitingList.Exists(o => o!["type"]?.GetValue<string>() is "create" or "update"))
+        else if (!waitingList.Exists(o => o?["type"]?.GetValue<string>() is "create" or "update"))
         {
             queue.Add(CreateUpload(type, localNoteId, null));
         }
@@ -274,10 +273,24 @@ public sealed class NoteRepository(
                 Path.GetFileName(m.Entity.LocalFileRelativePath) ?? string.Empty))
             .Where(File.Exists)
             .ToList();
-        CopyToNewBackup(pictureList);
-        await context.SaveChangesAsync(CancellationToken.None);
-        await transaction.CommitAsync(CancellationToken.None);
-        FinishBackup(pictureList);
+        var oldBackupList = Directory.GetDirectories(_sourceDirectory, $"{BackupPrefix}*");
+        var backupDirectory = Path.Combine(
+            _sourceDirectory,
+            $"{BackupPrefix}-{DateTime.Now.ToString("yyyy-MM-dd-HHmmss-fff", CultureInfo.InvariantCulture)}");
+
+        try
+        {
+            CopyToBackup(backupDirectory, pictureList);
+            await context.SaveChangesAsync(CancellationToken.None);
+            await transaction.CommitAsync(CancellationToken.None);
+        }
+        catch
+        {
+            DeleteUnneeded(new[] { backupDirectory });
+            throw;
+        }
+
+        DeleteUnneeded(oldBackupList.Concat(pictureList));
     }
 
     private static Note ToPlainTextNote(Note note)

@@ -4,7 +4,7 @@ namespace StickyNotes.Infrastructure.Data;
 
 internal sealed class DatabaseSnapshot(ILogger logger) : IDisposable
 {
-    private static readonly string[] FileSuffixList = { "", "-wal", "-shm" };
+    private static readonly string[] FileSuffixList = { "", "-wal" };
 
     private readonly string _directory = Directory.CreateTempSubdirectory("sticky_mcp_").FullName;
 
