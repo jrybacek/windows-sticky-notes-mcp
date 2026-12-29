@@ -4,6 +4,10 @@ Changes that matter to people who use StickyNotesMcp. The format is based on [Ke
 
 ## [Unreleased]
 
+### Added
+
+- `get_sticky_notes` now tells clients that it only reads, and describes the data it returns. Clients that support structured output also get the notes as typed data. The text output is the same as before.
+
 ## [0.2.0] - 2026-12-28
 
 ### Fixed
