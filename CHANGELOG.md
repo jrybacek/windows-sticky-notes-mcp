@@ -8,6 +8,8 @@ Changes that matter to people who use StickyNotesMcp. The format is based on [Ke
 
 - `get_sticky_notes` now tells clients that it only reads, and describes the data it returns. Clients that support structured output also get the notes as typed data. The text output is the same as before.
 
+## [0.2.0] - 2026-12-28
+
 ### Fixed
 
 - Each read left a copy of your notes database in the temp folder. The copy is now deleted. To remove the ones earlier versions left, close your MCP clients and delete the `sticky_mcp_*` folders in `%TEMP%`.
@@ -34,7 +36,8 @@ Changes that matter to people who use StickyNotesMcp. The format is based on [Ke
 
 - The `get_sticky_notes` tool, which returns your current notes with the newest first.
 
-[Unreleased]: https://github.com/jrybacek/windows-sticky-notes-mcp/compare/v0.1.2...HEAD
+[Unreleased]: https://github.com/jrybacek/windows-sticky-notes-mcp/compare/v0.2.0...HEAD
+[0.2.0]: https://github.com/jrybacek/windows-sticky-notes-mcp/compare/v0.1.2...v0.2.0
 [0.1.2]: https://github.com/jrybacek/windows-sticky-notes-mcp/compare/v0.1.1...v0.1.2
 [0.1.1]: https://github.com/jrybacek/windows-sticky-notes-mcp/compare/v0.1.0...v0.1.1
 [0.1.0]: https://github.com/jrybacek/windows-sticky-notes-mcp/releases/tag/v0.1.0
