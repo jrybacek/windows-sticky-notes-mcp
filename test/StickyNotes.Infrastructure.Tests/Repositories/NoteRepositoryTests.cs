@@ -147,7 +147,7 @@ public class NoteRepositoryTests
     }
 
     [Fact]
-    public async Task UpdateNoteAsync_ChangesOnlyThatNote_AndQueuesItsUploadOnce()
+    public async Task UpdateNoteAsync_ChangesOnlyThatNote_QueuesItOnce_AndKeepsOneBackup()
     {
         var row = new NoteRow(@"\id=a \b milk\b0 ", OlderTicks) { Theme = "Pink" };
         using var database = NoteDatabase.Create(row, new NoteRow("other", OlderTicks));
@@ -155,9 +155,13 @@ public class NoteRepositoryTests
         var repository = CreateRepository(database);
 
         await repository.UpdateNoteAsync(Guid.Parse(row.Id), "milk", "eggs", CancellationToken.None);
+        var firstBackup = Assert.Single(Directory.GetDirectories(database.Directory));
+        Directory.CreateDirectory($"{firstBackup} - Copy");
         var note = await repository.UpdateNoteAsync(Guid.Parse(row.Id), null, "bread", CancellationToken.None);
 
         Assert.Equal("eggs\nbread", note.Text);
+        Assert.False(Directory.Exists(firstBackup));
+        Assert.True(Directory.Exists($"{firstBackup} - Copy"));
         await using var context = database.Open();
         var changedRow = context.NoteRows.Single(n => n.Id == row.Id);
         Assert.StartsWith(@"\id=a \b eggs\b0 ", changedRow.Text, StringComparison.Ordinal);

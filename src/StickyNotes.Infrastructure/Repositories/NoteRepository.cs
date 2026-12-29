@@ -273,7 +273,7 @@ public sealed class NoteRepository(
                 Path.GetFileName(m.Entity.LocalFileRelativePath) ?? string.Empty))
             .Where(File.Exists)
             .ToList();
-        var oldBackupList = Directory.GetDirectories(_sourceDirectory, $"{BackupPrefix}*");
+        var oldBackupList = Directory.GetDirectories(_sourceDirectory, $"{BackupPrefix}-????-??-??-??????-???");
         var backupDirectory = Path.Combine(
             _sourceDirectory,
             $"{BackupPrefix}-{DateTime.Now.ToString("yyyy-MM-dd-HHmmss-fff", CultureInfo.InvariantCulture)}");
