@@ -93,7 +93,7 @@ public class NoteServiceTests
             throw new NotSupportedException();
         }
 
-        public Task DeleteNoteAsync(Guid id, DateTimeOffset? updatedAt, CancellationToken cancellationToken)
+        public Task DeleteNoteAsync(Guid id, DateTimeOffset updatedAt, CancellationToken cancellationToken)
         {
             throw new NotSupportedException();
         }

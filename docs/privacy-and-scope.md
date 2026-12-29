@@ -11,7 +11,7 @@
 Before each change, the server copies the database to `%LOCALAPPDATA%\Packages\Microsoft.MicrosoftStickyNotes_8wekyb3d8bbwe\LocalState\mcp-backup`. Pictures of a deleted note are kept there too. Each change replaces the backup before it, so it only undoes the last one, and it holds your notes' text until then. To restore it:
 
 1. Close your MCP clients and Sticky Notes. In Task Manager, end `Microsoft.Notes.exe` if it's still there.
-2. In the `LocalState` folder, move `plum.sqlite`, `plum.sqlite-wal` and `plum.sqlite-shm` somewhere else. If one of the last two stays, it can bring the change back.
+2. In the `LocalState` folder, move `plum.sqlite`, `plum.sqlite-wal` and `plum.sqlite-shm` somewhere else. If `plum.sqlite-wal` stays, it can bring the change back.
 3. Copy the `plum.sqlite` files from `mcp-backup` to `LocalState`, and any pictures to its `media` folder.
 4. Open Sticky Notes.
 

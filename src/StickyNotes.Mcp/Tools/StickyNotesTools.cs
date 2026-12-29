@@ -28,7 +28,7 @@ public sealed class StickyNotesTools(INoteService noteService, IMapper mapper)
     public async Task<string> DeleteStickyNote(
         [Description(IdDescription)] Guid id,
         [Description("The note's updatedAt from get_sticky_notes, exactly as it was returned.")]
-        DateTimeOffset? updatedAt,
+        DateTimeOffset updatedAt,
         CancellationToken cancellationToken)
     {
         await noteService.Delete(id, updatedAt, cancellationToken);

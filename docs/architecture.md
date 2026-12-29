@@ -11,10 +11,10 @@ The copy is opened without connection pooling. A pooled connection keeps the fil
 The Sticky Notes app keeps your notes in memory. It ignores changes made to the database while it's open, and overwrites them the next time it saves. It reads the database again only when it starts, so `NoteRepository` makes each change like this:
 
 1. **Try it on a copy.** A request that can't work, such as text that isn't in the note, fails here, and the app never closes.
-2. **Wait** until the app has been open, and has saved nothing, for three seconds, and nobody is using a note window. The app can take a second to save what you type.
-3. **Close the app**, check the change against the real database, and copy the database to `mcp-backup`, next to it. Only the copy from before the last change is kept.
-4. **Change the note**, and add the change to the app's own upload queue, in one transaction.
-5. **Open the app again**, even if the change failed.
+2. **Wait** until the app has been open, and has saved nothing, for three seconds, and there was no keyboard or mouse input for two. The app can take a second to save what you type.
+3. **Close the app**, lock the database, check the change against it, and copy it to a new backup.
+4. **Change the note**, and add the change to the app's own upload queue, in the same transaction. The new backup then replaces the old one in `mcp-backup`, next to the database.
+5. **Open the app again**, even if the change failed. If someone opened it in the meantime, it's closed first, so that it reads the change.
 
 The upload queue is `OutboundQueueJson` in the `SyncState` table:
 
@@ -23,6 +23,8 @@ The upload queue is `OutboundQueueJson` in the `SyncState` table:
 ```
 
 The type is `create`, `update` or `delete`, and a `delete` also has the note's `remoteNoteId`. When the app starts, it sends each note in the queue to Microsoft. Without the entry, a change stays on this PC until someone edits the note in the app. The format was recorded from version 6.1.4.0 in December 2026.
+
+If another device changed the note in the meantime, Microsoft refuses the upload. The app then fetches the newer version, merges the two and sends the result.
 
 `StickyNotesAppService` closes and opens the app. A lock file makes several servers, one for each MCP client, take turns.
 

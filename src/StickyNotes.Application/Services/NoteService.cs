@@ -17,7 +17,7 @@ public sealed class NoteService(INoteRepository noteRepository, IMapper mapper) 
         return mapper.Map<NoteModel>(await noteRepository.CreateNoteAsync(text, cancellationToken));
     }
 
-    public Task Delete(Guid id, DateTimeOffset? updatedAt, CancellationToken cancellationToken)
+    public Task Delete(Guid id, DateTimeOffset updatedAt, CancellationToken cancellationToken)
     {
         return noteRepository.DeleteNoteAsync(id, updatedAt, cancellationToken);
     }

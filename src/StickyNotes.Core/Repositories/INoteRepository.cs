@@ -6,7 +6,7 @@ public interface INoteRepository
 {
     Task<Note> CreateNoteAsync(string text, CancellationToken cancellationToken);
 
-    Task DeleteNoteAsync(Guid id, DateTimeOffset? updatedAt, CancellationToken cancellationToken);
+    Task DeleteNoteAsync(Guid id, DateTimeOffset updatedAt, CancellationToken cancellationToken);
 
     Task<IReadOnlyList<Note>> GetNoteListAsync(CancellationToken cancellationToken);
 

@@ -59,6 +59,7 @@ internal static partial class NoteMarkup
             note,
             tokenList,
             start + prefixLength,
+            prefixLength > 0,
             oldText.Length - prefixLength - suffixLength,
             addedText[prefixLength..^suffixLength]);
     }
@@ -85,7 +86,7 @@ internal static partial class NoteMarkup
         result.Append(text);
     }
 
-    [GeneratedRegex(@"(?<!\\)(?:\\\\)*\\[a-zA-Z]+\d*(?:=[^\s\\]+)?$")]
+    [GeneratedRegex(@"(?<!\\)(?:\\\\)*\\(?:id=[^\s\\]+|[a-zA-Z]+\d*)$")]
     private static partial Regex EndsWithBareCodeRegex();
 
     private static string Escape(string text)
@@ -107,6 +108,7 @@ internal static partial class NoteMarkup
         string markup,
         List<Match> tokenList,
         int start,
+        bool isAfterOldText,
         int removedCount,
         string addedText)
     {
@@ -119,7 +121,7 @@ internal static partial class NoteMarkup
             var lastCharacter = characterList[start + removedCount - 1];
             to = lastCharacter.Index + lastCharacter.Length;
         }
-        else if (start > 0)
+        else if (isAfterOldText)
         {
             from = characterList[start - 1].Index + characterList[start - 1].Length;
             to = from;
@@ -142,6 +144,6 @@ internal static partial class NoteMarkup
         return result.ToString();
     }
 
-    [GeneratedRegex(@"\\(?<character>\\)|\\[a-zA-Z]+\d*(?:=[^\s\\]+)? ?|(?<character>[\s\S])")]
+    [GeneratedRegex(@"\\(?<character>\\)|\\(?:id=[^\s\\]+|[a-zA-Z]+\d*) ?|(?<character>[\s\S])")]
     private static partial Regex TokenRegex();
 }

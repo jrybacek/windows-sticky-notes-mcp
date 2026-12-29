@@ -15,6 +15,7 @@ internal sealed class StickyNotesAppService(
     private const string AppId = @"shell:AppsFolder\Microsoft.MicrosoftStickyNotes_8wekyb3d8bbwe!App";
     private const string ProcessName = "Microsoft.Notes";
 
+    private static readonly TimeSpan InputQuietTime = TimeSpan.FromSeconds(2);
     private static readonly TimeSpan PollInterval = TimeSpan.FromMilliseconds(250);
     private static readonly TimeSpan QuietTime = TimeSpan.FromSeconds(3);
     private static readonly TimeSpan StartTimeout = TimeSpan.FromSeconds(10);
@@ -24,24 +25,22 @@ internal sealed class StickyNotesAppService(
     {
         await using var writeLock = await LockAsync(cancellationToken);
         await WaitUntilQuietAsync(cancellationToken);
-
-        if (!IsRunning())
-        {
-            await action();
-            return;
-        }
-
-        bool isOpen;
+        cancellationToken.ThrowIfCancellationRequested();
+        var wasRunning = IsRunning();
+        var isOpen = true;
 
         try
         {
-            logger.LogInformation("Closing Sticky Notes to change its database.");
             await CloseAsync();
             await action();
         }
         finally
         {
-            isOpen = await OpenAsync();
+            if (wasRunning || IsRunning())
+            {
+                await CloseAsync();
+                isOpen = await OpenAsync();
+            }
         }
 
         if (!isOpen)
@@ -143,12 +142,22 @@ internal sealed class StickyNotesAppService(
         }
     }
 
-    private static async Task<bool> OpenAsync()
+    private async Task<bool> OpenAsync()
     {
         var explorerPath = Path.Combine(
             Environment.GetFolderPath(Environment.SpecialFolder.Windows),
             "explorer.exe");
-        Process.Start(new ProcessStartInfo(explorerPath, AppId) { UseShellExecute = true })?.Dispose();
+
+        try
+        {
+            Process.Start(new ProcessStartInfo(explorerPath, AppId) { UseShellExecute = true })?.Dispose();
+        }
+        catch (Win32Exception e)
+        {
+            logger.LogWarning(e, "Could not open Sticky Notes again.");
+            return false;
+        }
+
         var stopwatch = Stopwatch.StartNew();
 
         while (!IsRunning())
@@ -168,12 +177,12 @@ internal sealed class StickyNotesAppService(
     {
         var stopwatch = Stopwatch.StartNew();
 
-        while (IsRunning() && (IsStartedRecently() || IsSavedRecently() || NoteWindow.IsInUse(QuietTime)))
+        while (IsRunning() && (IsStartedRecently() || IsSavedRecently() || LastInput.IsRecent(InputQuietTime)))
         {
             if (stopwatch.Elapsed > WaitTimeout)
             {
                 throw new NoteOperationException(
-                    "Sticky Notes is in use, so nothing was changed. Try again when nobody is typing in a note.");
+                    "Someone is using this PC or Sticky Notes is still saving, so nothing was changed. Try again after a few seconds without typing.");
             }
 
             await Task.Delay(PollInterval, cancellationToken);

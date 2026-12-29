@@ -8,6 +8,7 @@ using StickyNotes.Infrastructure.Configuration;
 using StickyNotes.Infrastructure.Data;
 using StickyNotes.Infrastructure.Formatting;
 using System.Data.Common;
+using System.Text.Json;
 using System.Text.Json.Nodes;
 
 namespace StickyNotes.Infrastructure.Repositories;
@@ -17,10 +18,12 @@ public sealed class NoteRepository(
     IStickyNotesAppService stickyNotesAppService,
     ILogger<NoteRepository> logger) : INoteRepository
 {
-    private const string BackupFolderName = "mcp-backup";
-
     private readonly string _databaseFileName = options.Value.DatabaseFileName;
     private readonly string _sourceDirectory = options.Value.ResolveSourceDirectory();
+
+    private string BackupDirectory => Path.Combine(_sourceDirectory, "mcp-backup");
+
+    private string NewBackupDirectory => $"{BackupDirectory}.new";
 
     public async Task<Note> CreateNoteAsync(string text, CancellationToken cancellationToken)
     {
@@ -42,14 +45,14 @@ public sealed class NoteRepository(
         return ToPlainTextNote(note);
     }
 
-    public async Task DeleteNoteAsync(Guid id, DateTimeOffset? updatedAt, CancellationToken cancellationToken)
+    public async Task DeleteNoteAsync(Guid id, DateTimeOffset updatedAt, CancellationToken cancellationToken)
     {
         await ChangeAsync(
             async c =>
             {
                 var note = await GetNoteAsync(c, id);
 
-                if (note.UpdatedAt?.UtcTicks != updatedAt?.UtcTicks)
+                if (note.UpdatedAt?.UtcTicks != updatedAt.UtcTicks)
                 {
                     throw new NoteOperationException(
                         "The note changed after it was read, so it wasn't deleted. Read the notes again.");
@@ -101,22 +104,6 @@ public sealed class NoteRepository(
         return ToPlainTextNote(updatedNote!);
     }
 
-    private void BackUp(List<string> pictureList)
-    {
-        var backupDirectory = Path.Combine(_sourceDirectory, BackupFolderName);
-        var newBackupDirectory = $"{backupDirectory}.new";
-        DeleteDirectory(newBackupDirectory);
-        Directory.CreateDirectory(newBackupDirectory);
-
-        foreach (var file in Directory.GetFiles(_sourceDirectory, $"{_databaseFileName}*").Concat(pictureList))
-        {
-            File.Copy(file, Path.Combine(newBackupDirectory, Path.GetFileName(file)));
-        }
-
-        DeleteDirectory(backupDirectory);
-        Directory.Move(newBackupDirectory, backupDirectory);
-    }
-
     private async Task ChangeAsync(Func<StickyNotesDbContext, Task> change, CancellationToken cancellationToken)
     {
         try
@@ -124,7 +111,7 @@ public sealed class NoteRepository(
             await TryChangeOnCopyAsync(change);
             await stickyNotesAppService.RunWhileClosedAsync(() => SaveChangeAsync(change), cancellationToken);
         }
-        catch (Exception e) when (e is DbException or DbUpdateException)
+        catch (Exception e) when (e is DbException or DbUpdateException or JsonException)
         {
             throw new NoteOperationException(
                 "The Sticky Notes database isn't laid out as expected, so nothing was changed.",
@@ -143,6 +130,19 @@ public sealed class NoteRepository(
         }
 
         return databaseFilePath;
+    }
+
+    private void CopyToNewBackup(List<string> pictureList)
+    {
+        DeleteDirectory(NewBackupDirectory);
+        Directory.CreateDirectory(NewBackupDirectory);
+        var databaseFileList = Directory.GetFiles(_sourceDirectory, $"{_databaseFileName}*")
+            .Where(f => !f.EndsWith("-shm", StringComparison.Ordinal));
+
+        foreach (var file in databaseFileList.Concat(pictureList))
+        {
+            File.Copy(file, Path.Combine(NewBackupDirectory, Path.GetFileName(file)));
+        }
     }
 
     private static JsonObject CreateUpload(string type, string localNoteId, string? remoteNoteId)
@@ -169,18 +169,6 @@ public sealed class NoteRepository(
         }
     }
 
-    private void DeletePictures(List<string> pictureList)
-    {
-        try
-        {
-            pictureList.ForEach(File.Delete);
-        }
-        catch (Exception e) when (e is IOException or UnauthorizedAccessException)
-        {
-            logger.LogWarning(e, "Could not delete the pictures of a deleted note.");
-        }
-    }
-
     private static string EditText(string? markup, string? oldText, string newText)
     {
         var editedMarkup = NoteMarkup.Append(markup, newText);
@@ -196,6 +184,20 @@ public sealed class NoteRepository(
         }
 
         return editedMarkup;
+    }
+
+    private void FinishBackup(List<string> pictureList)
+    {
+        try
+        {
+            DeleteDirectory(BackupDirectory);
+            Directory.Move(NewBackupDirectory, BackupDirectory);
+            pictureList.ForEach(File.Delete);
+        }
+        catch (Exception e) when (e is IOException or UnauthorizedAccessException)
+        {
+            logger.LogWarning(e, "The change was saved, but tidying up after it failed.");
+        }
     }
 
     private static async Task<Note> GetNoteAsync(StickyNotesDbContext context, Guid id)
@@ -222,20 +224,20 @@ public sealed class NoteRepository(
     {
         var syncState = await context.SyncStates.FirstOrDefaultAsync(CancellationToken.None);
 
-        if (syncState?.DeltaToken is null)
+        if (string.IsNullOrEmpty(syncState?.DeltaToken))
         {
             return;
         }
 
         var localNoteId = note.Id.ToString();
-        var queue = JsonNode.Parse(syncState.OutboundQueueJson ?? "[]")!.AsArray();
+        var queue = ReadQueue(syncState.OutboundQueueJson);
         var waitingList = queue.Where(o => o!["localNoteId"]?.GetValue<string>() == localNoteId).ToList();
 
         if (type == "delete")
         {
             waitingList.ForEach(o => queue.Remove(o));
 
-            if (note.RemoteId is not null)
+            if (!string.IsNullOrEmpty(note.RemoteId))
             {
                 queue.Add(CreateUpload(type, localNoteId, note.RemoteId));
             }
@@ -248,10 +250,21 @@ public sealed class NoteRepository(
         syncState.OutboundQueueJson = queue.ToJsonString();
     }
 
+    private static JsonArray ReadQueue(string? queueJson)
+    {
+        if (string.IsNullOrEmpty(queueJson))
+        {
+            return new JsonArray();
+        }
+
+        return JsonSerializer.Deserialize<JsonArray>(queueJson) ?? new JsonArray();
+    }
+
     private async Task SaveChangeAsync(Func<StickyNotesDbContext, Task> change)
     {
         await using var context = StickyNotesDbContext.CreateReadWrite(
             Path.Combine(_sourceDirectory, _databaseFileName));
+        await using var transaction = await context.Database.BeginTransactionAsync(CancellationToken.None);
         await change(context);
         var pictureList = context.ChangeTracker.Entries<Media>()
             .Where(m => m.State == EntityState.Deleted)
@@ -261,9 +274,10 @@ public sealed class NoteRepository(
                 Path.GetFileName(m.Entity.LocalFileRelativePath) ?? string.Empty))
             .Where(File.Exists)
             .ToList();
-        BackUp(pictureList);
+        CopyToNewBackup(pictureList);
         await context.SaveChangesAsync(CancellationToken.None);
-        DeletePictures(pictureList);
+        await transaction.CommitAsync(CancellationToken.None);
+        FinishBackup(pictureList);
     }
 
     private static Note ToPlainTextNote(Note note)
