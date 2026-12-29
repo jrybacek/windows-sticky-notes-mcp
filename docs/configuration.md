@@ -1,5 +1,7 @@
 # Configuration
 
+The server works without any settings. The ones below are for unusual installs.
+
 ## Database location
 
 The database **location** is configurable at runtime via environment variables, under the `StickyNotes` section:
@@ -11,11 +13,11 @@ The database **location** is configurable at runtime via environment variables, 
 
 Set these in your MCP client's server config (an `env` block, e.g. in `.claude.json` or `config.toml`) if you're running a downloaded release exe — this is the primary way to override the database location without rebuilding.
 
-If you're running a build from source, an `appsettings.json` in the folder the server is started from works too. MCP clients choose that folder, so the environment variables are more reliable.
+If you use the downloaded exe, an `appsettings.json` in the same folder as it works too. An `appsettings.json` in the folder the server is started from is ignored, so a project you open can't change these settings.
 
 ## Customizing the schema (if your version differs)
 
-The schema has changed across Sticky Notes versions. The table and column names are verified against 6.x and come from [`src/StickyNotes.Core/Entities/Note.cs`](../src/StickyNotes.Core/Entities/Note.cs) and its base classes: `[Table("Note")]` names the table, and each property has its column's name (`Id`, `Text`, `CreatedAt`, `UpdatedAt`, `DeletedAt`). If your install differs, change `[Table]` or add a `[Column("...")]` attribute, and rebuild — this requires building from source; see [CONTRIBUTING.md](../CONTRIBUTING.md).
+The schema has changed across Sticky Notes versions. The table and column names are verified against 6.x and come from [`src/StickyNotes.Core/Entities/Note.cs`](../src/StickyNotes.Core/Entities/Note.cs) and its base classes: `[Table("Note")]` names the table, and each property has its column's name. Writing also uses the `Media`, `SyncState` and `User` tables, which have their own classes in the same folder. If your install differs, change `[Table]` or add a `[Column("...")]` attribute, and rebuild — this requires building from source; see [CONTRIBUTING.md](../CONTRIBUTING.md).
 
 ## Inspecting your own schema
 

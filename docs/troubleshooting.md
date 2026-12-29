@@ -1,7 +1,11 @@
 # Troubleshooting
 
-- **Output looks like garbage / has `\b`, `\ul`, `\id=` markers.** The body isn't clean plaintext in 6.x. Expand `CleanText` in [`src/StickyNotes.Infrastructure/Repositories/NoteRepository.cs`](../src/StickyNotes.Infrastructure/Repositories/NoteRepository.cs) to strip whatever wrapping your version uses.
+- **Output looks like garbage / has `\b`, `\ul`, `\id=` markers.** The body isn't clean plaintext in 6.x. Expand `TokenRegex` in [`src/StickyNotes.Infrastructure/Formatting/NoteMarkup.cs`](../src/StickyNotes.Infrastructure/Formatting/NoteMarkup.cs) to strip whatever wrapping your version uses.
 - **Finished notes keep showing up.** Your soft-delete column is wrong for your version — add a `[Column("...")]` attribute with the right name to `DeletedAt` on [`src/StickyNotes.Core/Entities/Note.cs`](../src/StickyNotes.Core/Entities/Note.cs) and rebuild.
+- **Sticky Notes closed and opened by itself.** Your assistant changed a note. The app only notices changes when it starts. See [Architecture](architecture.md#how-it-writes).
+- **"Sticky Notes is busy saving."** Someone was typing in a note, or the app was syncing, for 30 seconds. Nothing was changed. Try again.
+- **"The Sticky Notes database isn't laid out as expected."** Your version of Sticky Notes stores its notes differently from 6.1.4.0. Nothing was changed. Please [open an issue](https://github.com/jrybacek/windows-sticky-notes-mcp/issues) with your version.
+- **A change didn't reach your other devices.** It syncs when Sticky Notes is running and signed in. Open it on this PC, or choose **Sync now** in its settings.
 - **Server never registers / silently fails.** Never write to STDOUT — stdio is the JSON-RPC channel. All logging goes to STDERR (already configured). Debug with the [MCP Inspector](https://github.com/modelcontextprotocol/inspector).
 - **Server doesn't appear in Claude Desktop after editing the config.** You must *fully* quit Claude Desktop (tray icon → **Quit**, or kill `Claude.exe`) — not just close the window — for it to reload the config. Also confirm you edited the MSIX virtualized path (`%LOCALAPPDATA%\Packages\Claude_pzs8sxrjxfjjc\LocalCache\Roaming\Claude\`), not `%APPDATA%\Claude`.
 - **"Database not found."** Confirm the package folder exists; the GUID `8wekyb3d8bbwe` is the standard Microsoft Store publisher ID, but verify the path, or set `StickyNotes__SourceDirectory`.

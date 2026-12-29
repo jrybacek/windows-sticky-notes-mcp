@@ -4,6 +4,20 @@ Changes that matter to people who use StickyNotesMcp. The format is based on [Ke
 
 ## [Unreleased]
 
+### Added
+
+- Your assistant can now create, edit and delete notes, with `create_sticky_note`, `edit_sticky_note` and `delete_sticky_note`. An edit changes only the text you ask for and keeps the note's formatting, pictures and color. Sticky Notes closes and reopens for a second or two with each change, and then syncs it. Your MCP client decides which tools may run, so check its permissions if you only want your notes read.
+- `get_sticky_notes` also returns each note's `id`.
+
+### Changed
+
+- An `appsettings.json` is now read only from the folder the exe is in, not from the folder the server is started in, so opening a project can't change your settings. Environment variables work as before.
+- Repeated spaces in a note are kept.
+
+### Fixed
+
+- Text with a backslash, such as `C:\temp`, lost part of its text when it was read.
+
 ## [0.3.0] - 2026-12-29
 
 ### Added
