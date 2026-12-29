@@ -44,8 +44,6 @@ public sealed class NoteRepository(
 
     public async Task DeleteNoteAsync(Guid id, DateTimeOffset? updatedAt, CancellationToken cancellationToken)
     {
-        var mediaList = new List<Media>();
-
         await ChangeAsync(
             async c =>
             {
@@ -57,13 +55,11 @@ public sealed class NoteRepository(
                         "The note changed after it was read, so it wasn't deleted. Read the notes again.");
                 }
 
-                mediaList = await c.Media.Where(m => m.ParentId == id).ToListAsync(CancellationToken.None);
-                c.Media.RemoveRange(mediaList);
+                c.Media.RemoveRange(await c.Media.Where(m => m.ParentId == id).ToListAsync(CancellationToken.None));
                 c.Notes.Remove(note);
                 await QueueUploadAsync(c, "delete", note);
             },
             cancellationToken);
-        BackUpPictures(mediaList);
     }
 
     public async Task<IReadOnlyList<Note>> GetNoteListAsync(CancellationToken cancellationToken)
@@ -105,52 +101,28 @@ public sealed class NoteRepository(
         return ToPlainTextNote(updatedNote!);
     }
 
-    private void BackUpDatabase()
+    private void BackUp(List<string> pictureList)
     {
         var backupDirectory = Path.Combine(_sourceDirectory, BackupFolderName);
+        var newBackupDirectory = $"{backupDirectory}.new";
+        DeleteDirectory(newBackupDirectory);
+        Directory.CreateDirectory(newBackupDirectory);
 
-        if (Directory.Exists(backupDirectory))
+        foreach (var file in Directory.GetFiles(_sourceDirectory, $"{_databaseFileName}*").Concat(pictureList))
         {
-            Directory.Delete(backupDirectory, true);
+            File.Copy(file, Path.Combine(newBackupDirectory, Path.GetFileName(file)));
         }
 
-        Directory.CreateDirectory(backupDirectory);
-
-        foreach (var file in Directory.GetFiles(_sourceDirectory, $"{_databaseFileName}*"))
-        {
-            File.Copy(file, Path.Combine(backupDirectory, Path.GetFileName(file)));
-        }
-    }
-
-    private void BackUpPictures(List<Media> mediaList)
-    {
-        foreach (var fileName in mediaList.Select(m => Path.GetFileName(m.LocalFileRelativePath)))
-        {
-            var picture = Path.Combine(_sourceDirectory, "media", fileName ?? string.Empty);
-
-            if (File.Exists(picture))
-            {
-                File.Move(picture, Path.Combine(_sourceDirectory, BackupFolderName, fileName!));
-            }
-        }
+        DeleteDirectory(backupDirectory);
+        Directory.Move(newBackupDirectory, backupDirectory);
     }
 
     private async Task ChangeAsync(Func<StickyNotesDbContext, Task> change, CancellationToken cancellationToken)
     {
         try
         {
-            using (var snapshot = new DatabaseSnapshot(logger))
-            {
-                await SaveChangeAsync(CopyDatabase(snapshot), change);
-            }
-
-            await stickyNotesAppService.RunWhileClosedAsync(
-                async () =>
-                {
-                    BackUpDatabase();
-                    await SaveChangeAsync(Path.Combine(_sourceDirectory, _databaseFileName), change);
-                },
-                cancellationToken);
+            await TryChangeOnCopyAsync(change);
+            await stickyNotesAppService.RunWhileClosedAsync(() => SaveChangeAsync(change), cancellationToken);
         }
         catch (Exception e) when (e is DbException or DbUpdateException)
         {
@@ -187,6 +159,26 @@ public sealed class NoteRepository(
         }
 
         return upload;
+    }
+
+    private static void DeleteDirectory(string directory)
+    {
+        if (Directory.Exists(directory))
+        {
+            Directory.Delete(directory, true);
+        }
+    }
+
+    private void DeletePictures(List<string> pictureList)
+    {
+        try
+        {
+            pictureList.ForEach(File.Delete);
+        }
+        catch (Exception e) when (e is IOException or UnauthorizedAccessException)
+        {
+            logger.LogWarning(e, "Could not delete the pictures of a deleted note.");
+        }
     }
 
     private static string EditText(string? markup, string? oldText, string newText)
@@ -248,7 +240,7 @@ public sealed class NoteRepository(
                 queue.Add(CreateUpload(type, localNoteId, note.RemoteId));
             }
         }
-        else if (waitingList.Count == 0)
+        else if (!waitingList.Exists(o => o!["type"]?.GetValue<string>() is "create" or "update"))
         {
             queue.Add(CreateUpload(type, localNoteId, null));
         }
@@ -256,16 +248,35 @@ public sealed class NoteRepository(
         syncState.OutboundQueueJson = queue.ToJsonString();
     }
 
-    private static async Task SaveChangeAsync(string databaseFilePath, Func<StickyNotesDbContext, Task> change)
+    private async Task SaveChangeAsync(Func<StickyNotesDbContext, Task> change)
     {
-        await using var context = StickyNotesDbContext.CreateReadWrite(databaseFilePath);
+        await using var context = StickyNotesDbContext.CreateReadWrite(
+            Path.Combine(_sourceDirectory, _databaseFileName));
         await change(context);
+        var pictureList = context.ChangeTracker.Entries<Media>()
+            .Where(m => m.State == EntityState.Deleted)
+            .Select(m => Path.Combine(
+                _sourceDirectory,
+                "media",
+                Path.GetFileName(m.Entity.LocalFileRelativePath) ?? string.Empty))
+            .Where(File.Exists)
+            .ToList();
+        BackUp(pictureList);
         await context.SaveChangesAsync(CancellationToken.None);
+        DeletePictures(pictureList);
     }
 
     private static Note ToPlainTextNote(Note note)
     {
         note.Text = NoteMarkup.ToPlainText(note.Text);
         return note;
+    }
+
+    private async Task TryChangeOnCopyAsync(Func<StickyNotesDbContext, Task> change)
+    {
+        using var snapshot = new DatabaseSnapshot(logger);
+        await using var context = StickyNotesDbContext.CreateReadWrite(CopyDatabase(snapshot));
+        await change(context);
+        await context.SaveChangesAsync(CancellationToken.None);
     }
 }

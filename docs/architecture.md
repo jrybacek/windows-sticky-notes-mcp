@@ -11,8 +11,8 @@ The copy is opened without connection pooling. A pooled connection keeps the fil
 The Sticky Notes app keeps your notes in memory. It ignores changes made to the database while it's open, and overwrites them the next time it saves. It reads the database again only when it starts, so `NoteRepository` makes each change like this:
 
 1. **Try it on a copy.** A request that can't work, such as text that isn't in the note, fails here, and the app never closes.
-2. **Wait** until the app has been open, and has saved nothing, for three seconds, so that nothing you just typed is lost.
-3. **Close the app**, and copy the database to `mcp-backup`, next to it. Only the copy from before the last change is kept.
+2. **Wait** until the app has been open, and has saved nothing, for three seconds, and nobody is using a note window. The app can take a second to save what you type.
+3. **Close the app**, check the change against the real database, and copy the database to `mcp-backup`, next to it. Only the copy from before the last change is kept.
 4. **Change the note**, and add the change to the app's own upload queue, in one transaction.
 5. **Open the app again**, even if the change failed.
 
@@ -64,4 +64,4 @@ Sticky Notes 6.x stores a note's text with control words, a little like RTF:
 
 A control word is a backslash, letters, optional digits (`\b0`) and an optional value (`\id=<guid>`). One space after it belongs to it. A real backslash is doubled, so `C:\temp` is stored as `C:\\temp`. Real newlines separate blocks, and each block starts with its own `\id`. Bold, lists and the rest carry on from one block to the next until they're turned off.
 
-`NoteMarkup` removes the control words to read a note. To edit one, it replaces only the characters of the old text and leaves every control word where it is. A line added after a list item therefore joins the list.
+`NoteMarkup` removes the control words to read a note. To edit one, it replaces only the characters that differ between the old text and the new, and leaves every control word where it is. A line added after a list item therefore joins the list.

@@ -174,10 +174,10 @@ Or ask it to change something: *"Add eggs to my shopping note."*
 | --- | --- |
 | `get_sticky_notes` | Returns your notes. |
 | `create_sticky_note` | Creates a yellow note. |
-| `edit_sticky_note` | Replaces a piece of a note's text, or adds lines at the end. |
+| `edit_sticky_note` | Replaces a piece of a note's text, or adds lines at the end. It refuses if the formatting changes in the middle of the text to replace. |
 | `delete_sticky_note` | Deletes a note and its pictures, on every device. It refuses if the note changed after it was read. |
 
-**Sticky Notes closes and reopens for a second or two with each change**, because the app only notices changes when it starts. The server first waits until nobody has typed in a note for three seconds. If Sticky Notes isn't running, the change is saved and syncs the next time you open it.
+**Sticky Notes closes and reopens for a second or two with each change**, because the app only notices changes when it starts. The server first waits until nobody has used a note for three seconds. If Sticky Notes isn't running, the change is saved and syncs the next time you open it.
 
 Most MCP clients ask before they run a tool. If you only want your notes read, don't allow the other three.
 

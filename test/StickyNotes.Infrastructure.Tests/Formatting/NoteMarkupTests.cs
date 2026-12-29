@@ -16,14 +16,31 @@ public class NoteMarkupTests
 
     [Theory]
     [InlineData(@"\id=a one \b bold\b0  word", "bold", "new", @"\id=a one \b new\b0  word")]
-    [InlineData(@"\id=a one \b bold\b0  word", "bold word", "new", @"\id=a one \b new\b0 ")]
-    [InlineData(@"\id=a one \b bold\b0  word", "one bold", "new", @"\id=a new\b \b0  word")]
+    [InlineData(@"\id=a one \b bold\b0  word", "one bold word", "one bold words", @"\id=a one \b bold\b0  words")]
+    [InlineData(@"\id=a one \b bold\b0  word", "e bold w", "", @"\id=a on\b \b0 ord")]
+    [InlineData(@"\id=a \b\\x\b0 y", @"\x", "new", @"\id=a \b new\b0 y")]
+    [InlineData(@"\id=a \b(a)b\b0", "(a)", "", @"\id=a \b b\b0")]
     [InlineData(@"\id=a C:\\temp", @"C:\temp", @"D:\b", @"\id=a D:\\b")]
     [InlineData(@"\id=a\l milk", "milk", "milk\neggs", "\\id=a\\l milk\n\\id=NEW eggs")]
     [InlineData(@"\id=a buy milk", " milk", "", @"\id=a buy")]
     public void Replace_ChangesOnlyThatText(string markup, string oldText, string newText, string expectedMarkup)
     {
         Assert.Equal(expectedMarkup, HideNewIds(NoteMarkup.Replace(markup, oldText, newText)));
+    }
+
+    [Fact]
+    public void Replace_FormattingChangesInTheMiddle_Throws()
+    {
+        Assert.Throws<NoteOperationException>(() =>
+            NoteMarkup.Replace(@"\id=a one \b bold\b0  word", "one bold", "new"));
+    }
+
+    [Fact]
+    public void Replace_SeveralLines_GivesEachItsOwnId()
+    {
+        var markup = NoteMarkup.Replace(@"\id=a milk", "milk", "milk\neggs\nbread");
+
+        Assert.Equal(3, Regex.Matches(markup, @"\\id=(\S+)").Select(m => m.Groups[1].Value).Distinct().Count());
     }
 
     [Theory]

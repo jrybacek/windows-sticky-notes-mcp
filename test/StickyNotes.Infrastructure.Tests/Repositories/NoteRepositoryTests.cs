@@ -179,6 +179,19 @@ public class NoteRepositoryTests
         Assert.Empty(context.SyncStates);
     }
 
+    [Fact]
+    public async Task UpdateNoteAsync_PictureWaitingToUpload_StillQueuesTheText()
+    {
+        var row = new NoteRow("milk", OlderTicks);
+        using var database = NoteDatabase.Create(row);
+        var waiting = $$"""{"type":"uploadmedia","localNoteId":"{{row.Id}}"}""";
+        SignIn(database, $"[{waiting}]");
+
+        await CreateRepository(database).UpdateNoteAsync(Guid.Parse(row.Id), "milk", "eggs", CancellationToken.None);
+
+        Assert.Equal($$"""[{{waiting}},{"type":"update","localNoteId":"{{row.Id}}"}]""", GetQueue(database));
+    }
+
     private static NoteRepository CreateRepository(NoteDatabase database)
     {
         return new NoteRepository(
