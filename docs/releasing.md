@@ -43,7 +43,7 @@ The tag is the version. No project file needs a bump first. Follow [SemVer](http
 
 5. Sanity-check the README's download instructions still match — filenames in particular, since the workflow file names the assets, not the README.
 
-6. In [CHANGELOG.md](../CHANGELOG.md), move the `[Unreleased]` entries under the new version and its date, such as `## [0.2.0] - 2027-01-05`, and open a PR.
+6. In [CHANGELOG.md](../CHANGELOG.md), check that nothing is missing from `[Unreleased]`. [git-cliff](https://git-cliff.org) lists the features and fixes since the last tag with `npx git-cliff --unreleased`. Write each entry for users, not as a commit subject. Then move the `[Unreleased]` entries under the new version and its date, such as `## [0.2.0] - 2027-01-05`, and open a PR.
 
 ## Notes
 

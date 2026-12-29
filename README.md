@@ -1,5 +1,10 @@
 # StickyNotesMcp
 
+[![CI](https://github.com/jrybacek/windows-sticky-notes-mcp/actions/workflows/ci.yml/badge.svg?branch=main)](https://github.com/jrybacek/windows-sticky-notes-mcp/actions/workflows/ci.yml)
+[![Version](https://img.shields.io/github/v/release/jrybacek/windows-sticky-notes-mcp)](https://github.com/jrybacek/windows-sticky-notes-mcp/releases)
+[![Target Framework](https://img.shields.io/badge/dynamic/xml?url=https%3A%2F%2Fraw.githubusercontent.com%2Fjrybacek%2Fwindows-sticky-notes-mcp%2Fmain%2FDirectory.Build.props&query=%2F%2FTargetFramework&label=Target%20Framework)](https://dotnet.microsoft.com/download/dotnet)
+[![License](https://img.shields.io/github/license/jrybacek/windows-sticky-notes-mcp)](LICENSE)
+
 A read-only MCP server for the notes in your Windows Sticky Notes app.
 
 This [Model Context Protocol](https://modelcontextprotocol.io) server reads the **real** Windows Sticky Notes database — the live `plum.sqlite` that the Microsoft Sticky Notes app actually writes to, not a mock or a separate text file like most "sticky notes MCP" demos. It exposes your actual, Microsoft-account-synced notes to MCP clients like Claude Desktop, Claude Code, and Codex, so an AI assistant can read your notes and help you act on them.
