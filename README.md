@@ -1,8 +1,13 @@
 # StickyNotesMcp
 
-A read-only MCP server for the notes in your Windows Sticky Notes app.
+[![CI](https://github.com/jrybacek/windows-sticky-notes-mcp/actions/workflows/ci.yml/badge.svg?branch=main)](https://github.com/jrybacek/windows-sticky-notes-mcp/actions/workflows/ci.yml)
+[![Version](https://img.shields.io/github/v/release/jrybacek/windows-sticky-notes-mcp)](https://github.com/jrybacek/windows-sticky-notes-mcp/releases)
+[![Target Framework](https://img.shields.io/badge/dynamic/xml?url=https%3A%2F%2Fraw.githubusercontent.com%2Fjrybacek%2Fwindows-sticky-notes-mcp%2Fmain%2FDirectory.Build.props&query=%2F%2FTargetFramework&label=Target%20Framework)](https://dotnet.microsoft.com/download/dotnet)
+[![License](https://img.shields.io/github/license/jrybacek/windows-sticky-notes-mcp)](LICENSE)
 
-This [Model Context Protocol](https://modelcontextprotocol.io) server reads the **real** Windows Sticky Notes database — the live `plum.sqlite` that the Microsoft Sticky Notes app actually writes to, not a mock or a separate text file like most "sticky notes MCP" demos. It exposes your actual, Microsoft-account-synced notes to MCP clients like Claude Desktop, Claude Code, and Codex, so an AI assistant can read your notes and help you act on them.
+An MCP server that reads the notes in your Windows Sticky Notes app and, if you turn it on, changes them.
+
+This [Model Context Protocol](https://modelcontextprotocol.io) server works with the **real** Windows Sticky Notes database — the live `plum.sqlite` that the Microsoft Sticky Notes app actually writes to, not a mock or a separate text file like most "sticky notes MCP" demos. It exposes your actual, Microsoft-account-synced notes to MCP clients like Claude Desktop, Claude Code, and Codex, so an AI assistant can read your notes and help you act on them.
 
 ## Table of Contents
 
@@ -15,17 +20,18 @@ This [Model Context Protocol](https://modelcontextprotocol.io) server reads the 
 
 ## Background
 
-- Exposes a single read-only tool, **`get_sticky_notes`**, over stdio.
-- Reads the **real** Microsoft Sticky Notes database (`plum.sqlite`), not a mock store.
-- Returns your current, non-deleted notes as **structured JSON** (`text` + `updatedAt`), most-recently-updated first, with the app's formatting markers stripped to clean text.
-- **Safe by design:** copy-then-read (never opens the live DB except to copy it) and strictly read-only.
+- **Read-only by default.** One setting [lets your assistant change your notes](#let-your-assistant-change-your-notes) too. There's no extra sign-in for either.
+- Works with the **real** Microsoft Sticky Notes database (`plum.sqlite`), not a mock store.
+- Returns your current, non-deleted notes as **structured JSON** (`id`, `text` and `updatedAt`), most-recently-updated first, with the app's formatting markers stripped to clean text.
+- **Edits keep the rest of the note:** formatting, pictures and color stay as they are, and the Sticky Notes app syncs the change to your other devices.
+- **Careful with your notes:** reading only ever uses a copy of the database. Each change is tried on a copy first, and the database is backed up before the real one.
 - SOLID .NET 10 codebase with unit tests.
 
 ## Install
 
 ### Requirements
 
-- Windows with the Microsoft Sticky Notes app installed (schema verified against version **6.x**).
+- Windows with the Microsoft Sticky Notes app installed (reading is verified against version **6.x**, and writing against **6.1.4.0**).
 - An MCP client (Claude Desktop, Claude Code, Codex CLI, etc.).
 
 No .NET runtime install is required — the prebuilt release below is self-contained.
@@ -154,14 +160,45 @@ Ask your assistant *"What's on my sticky notes?"* — it should call `get_sticky
 
 ```json
 [
-  { "text": "Buy milk", "updatedAt": "2026-12-27T15:04:05+00:00" }
+  {
+    "text": "Buy milk",
+    "updatedAt": "2026-12-27T15:04:05+00:00",
+    "id": "365a1fed-08fc-47a8-8956-0230fe775ffc"
+  }
 ]
 ```
 
+### Let your assistant change your notes
+
+By default your assistant can only read your notes. To let it create, edit and delete them too, set `StickyNotes__Mode` to `ReadWrite` in your client's config, and restart the client.
+
+Claude Code and Claude Desktop, in the `sticky-notes` entry. If it already has an `env` line, change that one, because a second one can be ignored:
+
+```json
+"env": { "StickyNotes__Mode": "ReadWrite" }
+```
+
+Codex CLI:
+
+```toml
+[mcp_servers.sticky-notes.env]
+StickyNotes__Mode = "ReadWrite"
+```
+
+Then ask it to change something: *"Add eggs to my shopping note."* These tools are added:
+
+| Tool | What it does |
+| --- | --- |
+| `create_sticky_note` | Creates a yellow note. |
+| `edit_sticky_note` | Replaces a piece of a note's text, or adds lines at the end. It refuses if the formatting changes in the middle of the text to replace. |
+| `delete_sticky_note` | Deletes a note and its pictures, on every device. It refuses if the note changed after it was read. |
+
+**Sticky Notes closes and reopens for a second or two with each change**, because the app only notices changes when it starts. The server first waits for a pause of two seconds in your typing and mouse use, so it doesn't interrupt you. After 30 seconds without a pause, it changes nothing and says so. If Sticky Notes isn't running, the change is saved and syncs the next time you open it.
+
 ## Documentation
 
-- [Architecture](docs/architecture.md) — the safe copy-then-read strategy and the layered design.
-- [Configuration](docs/configuration.md) — database location options and customizing the schema for other Sticky Notes versions.
+- [Architecture](docs/architecture.md) — how reading and writing work, and the layered design.
+- [Configuration](docs/configuration.md) — read-only and read-write mode, database location options and customizing the schema for other Sticky Notes versions.
 - [Privacy & scope](docs/privacy-and-scope.md) — what the server deliberately does *not* do, and how your note data flows.
 - [Troubleshooting](docs/troubleshooting.md) — garbled output, resurfacing notes, registration failures, "database not found".
 - [Releasing](docs/releasing.md) — maintainer runbook for cutting a new release.
@@ -174,4 +211,4 @@ Want to build from source, run the tests, or open a PR? See [CONTRIBUTING.md](CO
 
 MIT © Joe Rybacek — see [LICENSE](LICENSE).
 
-Not affiliated with or endorsed by Microsoft. Reads an undocumented local database whose format may change without notice in any Sticky Notes update. Provided as-is; verify against your own data before depending on it.
+Not affiliated with or endorsed by Microsoft. It uses an undocumented local database whose format may change without notice in any Sticky Notes update. Provided as-is; verify against your own data before depending on it.

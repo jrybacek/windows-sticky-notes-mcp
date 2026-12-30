@@ -12,6 +12,15 @@ public class NoteServiceTests
 
     private readonly MapperConfiguration _mapperConfiguration = new(c => c.AddMaps(typeof(NoteService).Assembly));
 
+    [Theory]
+    [InlineData("")]
+    [InlineData("  \n ")]
+    public async Task Create_BlankText_Throws(string blankText)
+    {
+        await Assert.ThrowsAsync<NoteOperationException>(() =>
+            CreateService().Create(blankText, CancellationToken.None));
+    }
+
     [Fact]
     public async Task GetNoteList_CopiesEveryDetailOfTheNote()
     {
@@ -79,9 +88,28 @@ public class NoteServiceTests
 
     private sealed class FakeNoteRepository(IReadOnlyList<Note> noteList) : INoteRepository
     {
+        public Task<Note> CreateNoteAsync(string text, CancellationToken cancellationToken)
+        {
+            throw new NotSupportedException();
+        }
+
+        public Task DeleteNoteAsync(Guid id, DateTimeOffset updatedAt, CancellationToken cancellationToken)
+        {
+            throw new NotSupportedException();
+        }
+
         public Task<IReadOnlyList<Note>> GetNoteListAsync(CancellationToken cancellationToken)
         {
             return Task.FromResult(noteList);
+        }
+
+        public Task<Note> UpdateNoteAsync(
+            Guid id,
+            string? oldText,
+            string newText,
+            CancellationToken cancellationToken)
+        {
+            throw new NotSupportedException();
         }
     }
 }

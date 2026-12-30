@@ -4,9 +4,16 @@ using Microsoft.Extensions.Hosting;
 using Microsoft.Extensions.Logging;
 using StickyNotes.Application.Extensions;
 using StickyNotes.Infrastructure.Extensions;
+using StickyNotes.Mcp.Extensions;
+using StickyNotes.Mcp.Filters;
 using StickyNotes.Mcp.Mapper;
 
-var builder = Host.CreateApplicationBuilder(args);
+var builder = Host.CreateApplicationBuilder(
+    new HostApplicationBuilderSettings
+    {
+        Args = args,
+        ContentRootPath = AppContext.BaseDirectory
+    });
 
 builder.ConfigureContainer(
     new DefaultServiceProviderFactory(
@@ -25,7 +32,8 @@ builder.Services
     .AddAutoMapper(typeof(ViewModelMapper).Assembly)
     .AddMcpServer()
     .WithStdioServerTransport()
-    .WithToolsFromAssembly();
+    .WithRequestFilters(f => f.AddCallToolFilter(ToolErrorFilter.ShowNoteErrors))
+    .WithStickyNotesTools(builder.Configuration);
 
 using var host = builder.Build();
 host.Services.GetRequiredService<IMapper>().ConfigurationProvider.AssertConfigurationIsValid();

@@ -1,0 +1,37 @@
+# Drafts changelog entries from the commits on main. See docs/releasing.md.
+
+[changelog]
+body = """
+
+{% if version %}\
+## [{{ version | trim_start_matches(pat="v") }}] - {{ timestamp | date(format="%Y-%m-%d") }}
+{% else %}\
+## [Unreleased]
+{% endif %}\
+{% for group, commits in commits | group_by(attribute="group") %}
+### {{ group }}
+
+{% for commit in commits %}\
+- {% if commit.breaking %}**Breaking:** {% endif %}{{ commit.message | split(pat="\n") | first | upper_first }}
+{% endfor %}\
+{% endfor %}
+"""
+trim = true
+
+[git]
+conventional_commits = true
+filter_unconventional = true
+protect_breaking_commits = true
+sort_commits = "oldest"
+tag_pattern = '^v\d+\.\d+\.\d+$'
+# git-cliff can't read the type behind a gitmoji.
+commit_preprocessors = [
+  { pattern = '^([^\p{ASCII}]+|:\w+:) ', replace = "" },
+]
+commit_parsers = [
+  { field = "breaking", pattern = "true", group = "Changed" },
+  { message = "^feat", group = "Added" },
+  { message = "^fix", group = "Fixed" },
+  { message = "^(perf|revert)", group = "Changed" },
+  { message = ".*", group = "Changed", skip = true },
+]
