@@ -4,6 +4,8 @@ Changes that matter to people who use StickyNotesMcp. The format is based on [Ke
 
 ## [Unreleased]
 
+## [1.0.0] - 2026-12-30
+
 ### Added
 
 - Your assistant can now create, edit and delete notes, if you set `StickyNotes__Mode` to `ReadWrite`. By default the server still only reads. The new tools are `create_sticky_note`, `edit_sticky_note` and `delete_sticky_note`. An edit changes only the text you ask for and keeps the note's formatting, pictures and color. Sticky Notes closes and reopens for a second or two with each change, and then syncs it.
@@ -52,7 +54,8 @@ Changes that matter to people who use StickyNotesMcp. The format is based on [Ke
 
 - The `get_sticky_notes` tool, which returns your current notes with the newest first.
 
-[Unreleased]: https://github.com/jrybacek/windows-sticky-notes-mcp/compare/v0.3.0...HEAD
+[Unreleased]: https://github.com/jrybacek/windows-sticky-notes-mcp/compare/v1.0.0...HEAD
+[1.0.0]: https://github.com/jrybacek/windows-sticky-notes-mcp/compare/v0.3.0...v1.0.0
 [0.3.0]: https://github.com/jrybacek/windows-sticky-notes-mcp/compare/v0.2.0...v0.3.0
 [0.2.0]: https://github.com/jrybacek/windows-sticky-notes-mcp/compare/v0.1.2...v0.2.0
 [0.1.2]: https://github.com/jrybacek/windows-sticky-notes-mcp/compare/v0.1.1...v0.1.2
