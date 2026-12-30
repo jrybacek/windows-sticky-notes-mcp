@@ -8,7 +8,10 @@ The server works without any settings. It only reads your notes unless you chang
 | --- | --- | --- |
 | `StickyNotes__Mode` | `ReadOnly` | `ReadOnly` offers only `get_sticky_notes`. `ReadWrite` also offers the tools that create, edit and delete notes. |
 
-In `ReadOnly` mode the other tools don't exist for your client, and the server never closes Sticky Notes or changes its database. With any other value, the server doesn't start.
+In `ReadOnly` mode the other tools don't exist for your client, and the server never closes Sticky Notes or changes its database. With a value other than these two, the server doesn't start.
+
+> [!IMPORTANT]
+> In `ReadWrite` mode, Sticky Notes closes and reopens for a second or two with each change, because the app reads its database only when it starts. See the [limitations](../README.md#limitations) before you turn it on.
 
 Set it in the same places as the database location below, and restart your MCP client. The [README](../README.md#let-your-assistant-change-your-notes) has examples.
 
