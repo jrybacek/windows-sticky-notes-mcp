@@ -6,7 +6,7 @@ Changes that matter to people who use StickyNotesMcp. The format is based on [Ke
 
 ### Added
 
-- Your assistant can now create, edit and delete notes, with `create_sticky_note`, `edit_sticky_note` and `delete_sticky_note`. An edit changes only the text you ask for and keeps the note's formatting, pictures and color. Sticky Notes closes and reopens for a second or two with each change, and then syncs it. Your MCP client decides which tools may run, so check its permissions if you only want your notes read.
+- Your assistant can now create, edit and delete notes, if you set `StickyNotes__Mode` to `ReadWrite`. By default the server still only reads. The new tools are `create_sticky_note`, `edit_sticky_note` and `delete_sticky_note`. An edit changes only the text you ask for and keeps the note's formatting, pictures and color. Sticky Notes closes and reopens for a second or two with each change, and then syncs it.
 - `get_sticky_notes` also returns each note's `id`.
 
 ### Changed

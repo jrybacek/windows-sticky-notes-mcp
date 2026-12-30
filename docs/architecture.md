@@ -8,6 +8,8 @@ The copy is opened without connection pooling. A pooled connection keeps the fil
 
 ## How it writes
 
+Only in [`ReadWrite` mode](configuration.md#mode).
+
 The Sticky Notes app keeps your notes in memory. It ignores changes made to the database while it's open, and overwrites them the next time it saves. It reads the database again only when it starts, so `NoteRepository` makes each change like this:
 
 1. **Try it on a copy.** A request that can't work, such as text that isn't in the note, fails here, and the app never closes.
@@ -37,7 +39,7 @@ Dependencies point inward only. Core references nothing, Application and Infrast
 | `StickyNotes.Core` | The entities, one for each table the server uses, `INoteRepository`, the interface for reading and writing notes, and `IStickyNotesAppService`. |
 | `StickyNotes.Application` | `NoteService`, the rules for every source of notes: it leaves out blank ones, sorts the newest first, refuses to create a blank one and returns `NoteModel`s. |
 | `StickyNotes.Infrastructure` | `NoteRepository`, which reads and changes the database with EF Core (LINQ, no raw SQL). `NoteMarkup` for the app's formatting codes, `StickyNotesAppService` to close and open the app, `StickyNotesDbContext`, `DatabaseSnapshot` for the copy, and `StickyNotesOptions` for the database location. |
-| `StickyNotes.Mcp` | `Program.cs`, the tools in `StickyNotesTools`, and `NoteViewModel`, the shape clients receive. |
+| `StickyNotes.Mcp` | `Program.cs`, the tools in `StickyNotesTools` and `StickyNotesWriteTools`, `StickyNotesMode`, which decides whether the second is offered, and `NoteViewModel`, the shape clients receive. |
 
 `AddApplication` and `AddInfrastructure` register each layer's own classes. When the server starts, it checks that every registered class can be made and that the mappings are complete.
 
@@ -46,8 +48,8 @@ Dependencies point inward only. Core references nothing, Application and Infrast
 - **`NoteRepository` has no generic base repository.** It reads another app's database through a new copy on every call, so there is no shared context to inherit.
 - **Infrastructure handles the formatting codes, not `NoteService`.** They are how the database stores text.
 - **Notes aren't written through Microsoft Graph.** Graph has a [notes API](https://learn.microsoft.com/graph/api/resources/note), but it changes only an outer copy of a note. The apps show an inner document that Graph can't reach. In tests in December 2026, Graph reported success for an update to a note made or edited in the app, and the app never showed it. Notes it created were always gray.
-- **There is no read-only setting.** MCP clients already let you choose which tools may run, and `get_sticky_notes` is marked as read-only for them.
-- **Settings files are read only from the server's own folder.** An MCP client can start the server in any project's folder, and an `appsettings.json` there must not be able to change which database is written to.
+- **Writing is off by default.** It closes the Sticky Notes app and relies on undocumented behavior, so people have to choose it. In `ReadOnly` mode `WithStickyNotesTools` doesn't register `StickyNotesWriteTools`, so there's nothing for a client to call.
+- **Settings files are read only from the server's own folder.** An MCP client can start the server in any project's folder, and an `appsettings.json` there must not be able to turn on writing or change which database is used.
 - **Clients see only `id`, `text` and `updatedAt`.** `NoteViewModel` hides the other members with `[JsonIgnore]`. The `id` is the local one, which isn't the one Microsoft's own services use for the same note.
 - **Editing needs the old text, and deleting needs `updatedAt`.** Both make the change fail if the note is no longer what the client read.
 - **The entities are also the maps of the local tables.** Each `Id` must be a GUID, or the read fails. A member the table doesn't have needs `[NotMapped]`. GUIDs are saved in small letters, as the app does.

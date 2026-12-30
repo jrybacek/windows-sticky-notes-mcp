@@ -5,9 +5,9 @@
 [![Target Framework](https://img.shields.io/badge/dynamic/xml?url=https%3A%2F%2Fraw.githubusercontent.com%2Fjrybacek%2Fwindows-sticky-notes-mcp%2Fmain%2FDirectory.Build.props&query=%2F%2FTargetFramework&label=Target%20Framework)](https://dotnet.microsoft.com/download/dotnet)
 [![License](https://img.shields.io/github/license/jrybacek/windows-sticky-notes-mcp)](LICENSE)
 
-An MCP server that reads and writes the notes in your Windows Sticky Notes app.
+An MCP server that reads the notes in your Windows Sticky Notes app and, if you turn it on, changes them.
 
-This [Model Context Protocol](https://modelcontextprotocol.io) server works with the **real** Windows Sticky Notes database — the live `plum.sqlite` that the Microsoft Sticky Notes app actually writes to, not a mock or a separate text file like most "sticky notes MCP" demos. It exposes your actual, Microsoft-account-synced notes to MCP clients like Claude Desktop, Claude Code, and Codex, so an AI assistant can read your notes, add to them and help you act on them.
+This [Model Context Protocol](https://modelcontextprotocol.io) server works with the **real** Windows Sticky Notes database — the live `plum.sqlite` that the Microsoft Sticky Notes app actually writes to, not a mock or a separate text file like most "sticky notes MCP" demos. It exposes your actual, Microsoft-account-synced notes to MCP clients like Claude Desktop, Claude Code, and Codex, so an AI assistant can read your notes and help you act on them.
 
 ## Table of Contents
 
@@ -20,7 +20,7 @@ This [Model Context Protocol](https://modelcontextprotocol.io) server works with
 
 ## Background
 
-- Four tools over stdio: read, create, edit and delete notes. There's nothing to configure and no extra sign-in.
+- **Read-only by default.** One setting [lets your assistant change your notes](#let-your-assistant-change-your-notes) too. There's no extra sign-in for either.
 - Works with the **real** Microsoft Sticky Notes database (`plum.sqlite`), not a mock store.
 - Returns your current, non-deleted notes as **structured JSON** (`id`, `text` and `updatedAt`), most-recently-updated first, with the app's formatting markers stripped to clean text.
 - **Edits keep the rest of the note:** formatting, pictures and color stay as they are, and the Sticky Notes app syncs the change to your other devices.
@@ -168,23 +168,37 @@ Ask your assistant *"What's on my sticky notes?"* — it should call `get_sticky
 ]
 ```
 
-Or ask it to change something: *"Add eggs to my shopping note."*
+### Let your assistant change your notes
+
+By default your assistant can only read your notes. To let it create, edit and delete them too, set `StickyNotes__Mode` to `ReadWrite` in your client's config, and restart the client.
+
+Claude Code and Claude Desktop, in the `sticky-notes` entry:
+
+```json
+"env": { "StickyNotes__Mode": "ReadWrite" }
+```
+
+Codex CLI:
+
+```toml
+[mcp_servers.sticky-notes.env]
+StickyNotes__Mode = "ReadWrite"
+```
+
+Then ask it to change something: *"Add eggs to my shopping note."* These tools are added:
 
 | Tool | What it does |
 | --- | --- |
-| `get_sticky_notes` | Returns your notes. |
 | `create_sticky_note` | Creates a yellow note. |
 | `edit_sticky_note` | Replaces a piece of a note's text, or adds lines at the end. It refuses if the formatting changes in the middle of the text to replace. |
 | `delete_sticky_note` | Deletes a note and its pictures, on every device. It refuses if the note changed after it was read. |
 
 **Sticky Notes closes and reopens for a second or two with each change**, because the app only notices changes when it starts. The server first waits for a pause of two seconds in your typing and mouse use, so it doesn't interrupt you. After 30 seconds without a pause, it changes nothing and says so. If Sticky Notes isn't running, the change is saved and syncs the next time you open it.
 
-Most MCP clients ask before they run a tool. If you only want your notes read, don't allow the other three.
-
 ## Documentation
 
 - [Architecture](docs/architecture.md) — how reading and writing work, and the layered design.
-- [Configuration](docs/configuration.md) — database location options and customizing the schema for other Sticky Notes versions.
+- [Configuration](docs/configuration.md) — read-only and read-write mode, database location options and customizing the schema for other Sticky Notes versions.
 - [Privacy & scope](docs/privacy-and-scope.md) — what the server deliberately does *not* do, and how your note data flows.
 - [Troubleshooting](docs/troubleshooting.md) — garbled output, resurfacing notes, registration failures, "database not found".
 - [Releasing](docs/releasing.md) — maintainer runbook for cutting a new release.

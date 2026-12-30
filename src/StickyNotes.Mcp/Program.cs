@@ -4,6 +4,7 @@ using Microsoft.Extensions.Hosting;
 using Microsoft.Extensions.Logging;
 using StickyNotes.Application.Extensions;
 using StickyNotes.Infrastructure.Extensions;
+using StickyNotes.Mcp.Extensions;
 using StickyNotes.Mcp.Filters;
 using StickyNotes.Mcp.Mapper;
 
@@ -32,7 +33,7 @@ builder.Services
     .AddMcpServer()
     .WithStdioServerTransport()
     .WithRequestFilters(f => f.AddCallToolFilter(ToolErrorFilter.ShowNoteErrors))
-    .WithToolsFromAssembly();
+    .WithStickyNotesTools(builder.Configuration);
 
 using var host = builder.Build();
 host.Services.GetRequiredService<IMapper>().ConfigurationProvider.AssertConfigurationIsValid();

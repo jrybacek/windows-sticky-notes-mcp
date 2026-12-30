@@ -6,7 +6,7 @@
     <!-- Releases take their version from the tag. See docs/releasing.md. -->
     <Version>0.0.0-dev</Version>
     <Authors>Joe Rybacek</Authors>
-    <Description>An MCP server that reads and writes the notes in your Windows Sticky Notes app.</Description>
+    <Description>An MCP server that reads the notes in your Windows Sticky Notes app and, if you turn it on, changes them.</Description>
     <RepositoryUrl>https://github.com/jrybacek/windows-sticky-notes-mcp</RepositoryUrl>
     <SatelliteResourceLanguages>en</SatelliteResourceLanguages>
     <RuntimeIdentifiers>win-x64;win-arm64</RuntimeIdentifiers>
@@ -34,8 +34,7 @@
 
   <!-- Only applies when publishing for a specific runtime (e.g. `dotnet publish -r win-x64`),
        so `dotnet build`/`dotnet test` without a RID are unaffected. Trimming/AOT are
-       deliberately NOT enabled: Program.cs uses WithToolsFromAssembly() reflection to
-       discover MCP tools, and EF Core is reflection-heavy, so trimming would silently
+       deliberately NOT enabled: the MCP SDK uses reflection to read the tools, and EF Core is reflection-heavy, so trimming would silently
        strip tool registration. -->
   <PropertyGroup Condition="'$(RuntimeIdentifier)' != ''">
     <SelfContained>true</SelfContained>
