@@ -34,8 +34,8 @@
 
   <!-- Only applies when publishing for a specific runtime (e.g. `dotnet publish -r win-x64`),
        so `dotnet build`/`dotnet test` without a RID are unaffected. Trimming/AOT are
-       deliberately NOT enabled: the MCP SDK uses reflection to read the tools, and EF Core is reflection-heavy, so trimming would silently
-       strip tool registration. -->
+       deliberately NOT enabled: the MCP SDK uses reflection to read the tools, and EF
+       Core is reflection-heavy, so trimming would silently strip tool registration. -->
   <PropertyGroup Condition="'$(RuntimeIdentifier)' != ''">
     <SelfContained>true</SelfContained>
     <PublishSingleFile>true</PublishSingleFile>

@@ -23,7 +23,13 @@ The database **location** is configurable at runtime via environment variables, 
 
 Set these in your MCP client's server config (an `env` block, e.g. in `.claude.json` or `config.toml`) if you're running a downloaded release exe — this is the primary way to override the database location without rebuilding.
 
-If you use the downloaded exe, an `appsettings.json` in the same folder as it works too. An `appsettings.json` in the folder the server is started from is ignored, so a project you open can't change these settings.
+If you use the downloaded exe, an `appsettings.json` in the same folder as it works too. An `appsettings.json` in the folder the server is started from is ignored, so a project you open can't change these settings. In the file, the settings go inside a `StickyNotes` section, without the `StickyNotes__` prefix:
+
+```json
+{ "StickyNotes": { "Mode": "ReadWrite" } }
+```
+
+An environment variable wins over the file.
 
 ## Customizing the schema (if your version differs)
 

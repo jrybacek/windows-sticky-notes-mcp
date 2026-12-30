@@ -172,7 +172,7 @@ Ask your assistant *"What's on my sticky notes?"* — it should call `get_sticky
 
 By default your assistant can only read your notes. To let it create, edit and delete them too, set `StickyNotes__Mode` to `ReadWrite` in your client's config, and restart the client.
 
-Claude Code and Claude Desktop, in the `sticky-notes` entry:
+Claude Code and Claude Desktop, in the `sticky-notes` entry. If it already has an `env` line, change that one, because a second one can be ignored:
 
 ```json
 "env": { "StickyNotes__Mode": "ReadWrite" }

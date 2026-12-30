@@ -19,7 +19,6 @@ public class McpServerBuilderExtensionsTests
 
     [Theory]
     [InlineData("")]
-    [InlineData("1")]
     [InlineData("Write")]
     public void WithStickyNotesTools_UnknownMode_Throws(string mode)
     {

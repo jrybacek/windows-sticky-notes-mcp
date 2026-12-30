@@ -39,7 +39,7 @@ Dependencies point inward only. Core references nothing, Application and Infrast
 | `StickyNotes.Core` | The entities, one for each table the server uses, `INoteRepository`, the interface for reading and writing notes, and `IStickyNotesAppService`. |
 | `StickyNotes.Application` | `NoteService`, the rules for every source of notes: it leaves out blank ones, sorts the newest first, refuses to create a blank one and returns `NoteModel`s. |
 | `StickyNotes.Infrastructure` | `NoteRepository`, which reads and changes the database with EF Core (LINQ, no raw SQL). `NoteMarkup` for the app's formatting codes, `StickyNotesAppService` to close and open the app, `StickyNotesDbContext`, `DatabaseSnapshot` for the copy, and `StickyNotesOptions` for the database location. |
-| `StickyNotes.Mcp` | `Program.cs`, the tools in `StickyNotesTools` and `StickyNotesWriteTools`, `StickyNotesMode`, which decides whether the second is offered, and `NoteViewModel`, the shape clients receive. |
+| `StickyNotes.Mcp` | `Program.cs`, the tools in `StickyNotesTools` and `StickyNotesWriteTools`, `WithStickyNotesTools`, which offers the second only in `ReadWrite` mode, and `NoteViewModel`, the shape clients receive. |
 
 `AddApplication` and `AddInfrastructure` register each layer's own classes. When the server starts, it checks that every registered class can be made and that the mappings are complete.
 
@@ -51,7 +51,7 @@ Dependencies point inward only. Core references nothing, Application and Infrast
 - **Writing is off by default.** It closes the Sticky Notes app and relies on undocumented behavior, so people have to choose it. In `ReadOnly` mode `WithStickyNotesTools` doesn't register `StickyNotesWriteTools`, so there's nothing for a client to call.
 - **Settings files are read only from the server's own folder.** An MCP client can start the server in any project's folder, and an `appsettings.json` there must not be able to turn on writing or change which database is used.
 - **Clients see only `id`, `text` and `updatedAt`.** `NoteViewModel` hides the other members with `[JsonIgnore]`. The `id` is the local one, which isn't the one Microsoft's own services use for the same note.
-- **Editing needs the old text, and deleting needs `updatedAt`.** Both make the change fail if the note is no longer what the client read.
+- **Replacing text needs the old text, and deleting needs `updatedAt`.** Both make the change fail if the note is no longer what the client read.
 - **The entities are also the maps of the local tables.** Each `Id` must be a GUID, or the read fails. A member the table doesn't have needs `[NotMapped]`. GUIDs are saved in small letters, as the app does.
 - **Times can be missing.** Sticky Notes stores them as .NET ticks (100 ns since 0001-01-01 UTC) in columns that allow null. `TicksConverter` turns a value that isn't a valid time into null instead of failing the whole read.
 - **The tools' names are set explicitly**, so a change to the MCP SDK's naming can't rename them.
