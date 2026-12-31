@@ -4,6 +4,10 @@ Changes that matter to people who use StickyNotesMcp. The format is based on [Ke
 
 ## [Unreleased]
 
+### Removed
+
+- The project can no longer be packed as a .NET tool. It was never published to NuGet. Use the exe from the Releases page, or build it yourself.
+
 ## [1.0.0] - 2026-12-30
 
 ### Added

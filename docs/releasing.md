@@ -51,4 +51,3 @@ The tag is the version. No project file needs a bump first. Follow [SemVer](http
 - If the smoke test fails, the release job is skipped entirely (it depends on `build` succeeding) — no partial/broken release gets published.
 - Never move or reuse a tag. The workflow won't replace a published release, so fix a bad one with a new patch version.
 - The exes include their own .NET runtime. When Microsoft patches the runtime, users only get the fix through a new release, even if nothing in this repo changed.
-- `dotnet pack` needs the version passed in, such as `-p:Version=1.1.0`. Without it, the package is `0.0.0-dev`.
