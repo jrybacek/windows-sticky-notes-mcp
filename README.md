@@ -67,19 +67,9 @@ Unblock-File $exe
 
 Prefer to build it yourself instead? See [CONTRIBUTING.md](CONTRIBUTING.md).
 
-#### Alternative: install as a .NET tool
-
-Already have the [.NET 10 SDK/runtime](https://dotnet.microsoft.com/download) installed? Skip the unsigned exe and SmartScreen entirely:
-
-```powershell
-dotnet tool install --global StickyNotesMcp
-```
-
-This puts a `sticky-notes-mcp` command on your `PATH` — use that in place of the exe path in the client configs below.
-
 ### 2. Connect your client
 
-Pick your client below. `sticky-notes` is just a suggested server name — use whatever you like, as long as it's consistent within one config. The examples use the downloaded exe path; if you installed via `dotnet tool install`, substitute `sticky-notes-mcp` for the full path.
+Pick your client below. `sticky-notes` is just a suggested server name — use whatever you like, as long as it's consistent within one config. The examples use the path of the downloaded exe.
 
 #### Claude Code
 
