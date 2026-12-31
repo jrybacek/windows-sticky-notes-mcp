@@ -3,7 +3,7 @@
 ## Why it deliberately does **not** do some things
 
 - **No writes unless you turn them on.** The server only reads by default. See [Configuration](configuration.md#mode).
-- **No writes while the app is open.** The Sticky Notes app holds note state in memory, so it would overwrite the change. The server closes the app, changes the database and opens the app again. See [Architecture](architecture.md#how-it-writes).
+- **No writes while the app is open.** The app would overwrite them, so the server closes it for each change and opens it again. See [Architecture](architecture.md#how-it-writes).
 - **No cloud API.** Microsoft Graph has a notes API, but the Sticky Notes app doesn't show the changes it makes to most notes. This server works with the **local** database only, and the app does the syncing.
 - **No new formatting or pictures.** Text it adds is plain. Formatting and pictures that are already in a note stay.
 
@@ -20,4 +20,4 @@ This is for an emergency. A change that has already synced can come back from yo
 
 ## Privacy
 
-This server sends no data anywhere on its own. The Sticky Notes app syncs what it writes to your Microsoft account, like anything you type. When your MCP client calls `get_sticky_notes`, the returned note text is sent to that client's LLM provider as part of the conversation — the same as any other tool output. Your notes leave your machine only to the extent your AI client sends tool results to its model.
+This server sends no data anywhere on its own. The Sticky Notes app syncs what it writes to your Microsoft account, like anything you type. When your MCP client calls a tool, the note text it returns is sent to that client's LLM provider as part of the conversation — the same as any other tool output. Your notes leave your machine only to the extent your AI client sends tool results to its model.

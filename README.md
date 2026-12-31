@@ -170,7 +170,14 @@ Ask your assistant *"What's on my sticky notes?"* — it should call `get_sticky
 
 ### Let your assistant change your notes
 
-By default your assistant can only read your notes. To let it create, edit and delete them too, set `StickyNotes__Mode` to `ReadWrite` in your client's config, and restart the client.
+By default your assistant can only read your notes. `ReadWrite` mode lets it create, edit and delete them too.
+
+> [!IMPORTANT]
+> **In `ReadWrite` mode, Sticky Notes closes and reopens with each change**, for a second or two. Reading never does this.
+>
+> **Why:** the app keeps your notes in memory and reads its database only when it starts. If a note changed in the database while the app was open, the app wouldn't show it, and would overwrite it the next time it saves. **Sync now** doesn't make it read the database again, and it doesn't show most changes made through Microsoft Graph.
+
+To turn it on, set `StickyNotes__Mode` to `ReadWrite` in your client's config, and restart the client.
 
 Claude Code and Claude Desktop, in the `sticky-notes` entry. If it already has an `env` line, change that one, because a second one can be ignored:
 
@@ -193,7 +200,16 @@ Then ask it to change something: *"Add eggs to my shopping note."* These tools a
 | `edit_sticky_note` | Replaces a piece of a note's text, or adds lines at the end. It refuses if the formatting changes in the middle of the text to replace. |
 | `delete_sticky_note` | Deletes a note and its pictures, on every device. It refuses if the note changed after it was read. |
 
-**Sticky Notes closes and reopens for a second or two with each change**, because the app only notices changes when it starts. The server first waits for a pause of two seconds in your typing and mouse use, so it doesn't interrupt you. After 30 seconds without a pause, it changes nothing and says so. If Sticky Notes isn't running, the change is saved and syncs the next time you open it.
+#### Limitations
+
+- **Every change is a restart.** Three edits close and reopen Sticky Notes three times.
+- **It waits for you to pause.** Before it closes the app, the server waits for two seconds without typing or mouse use. After 30 seconds without a pause, it changes nothing and says so.
+- **Syncing needs the app.** If Sticky Notes isn't running, the change is saved, and syncs the next time you open it.
+- **Plain text only.** It can't add formatting or pictures, or choose a color. What's already in a note stays.
+- **Only the last change can be undone**, by [restoring the backup by hand](docs/privacy-and-scope.md#backups).
+- **It relies on undocumented behavior**, tested with Sticky Notes 6.1.4.0. If the database looks different, it changes nothing.
+
+[Architecture](docs/architecture.md#how-it-writes) explains each step.
 
 ## Documentation
 
