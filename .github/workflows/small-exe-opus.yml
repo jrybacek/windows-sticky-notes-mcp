@@ -1,0 +1,27 @@
+name: Small exe (opus)
+
+on:
+  push:
+    branches: [users/jrybacek/small-exe-opus]
+
+permissions:
+  contents: read
+
+jobs:
+  probe:
+    runs-on: windows-latest
+    strategy:
+      fail-fast: false
+      matrix:
+        variant: [FLOOR, JSON, SDK, HOSTING]
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/setup-dotnet@v6
+        with:
+          dotnet-version: 10.0.x
+      - name: Publish and print the size
+        shell: pwsh
+        run: |
+          dotnet publish probes/Probe.csproj -c Release -r win-x64 -p:Variant=${{ matrix.variant }} -o out
+          if ($LASTEXITCODE) { exit $LASTEXITCODE }
+          "${{ matrix.variant }}: $((Get-Item out/Probe.exe).Length) bytes"
