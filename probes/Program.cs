@@ -5,7 +5,7 @@ using System.Text.Json.Serialization;
 using ModelContextProtocol.Protocol;
 using ModelContextProtocol.Server;
 #endif
-#if HOSTING
+#if HOSTING || HOST || HOSTDATA
 using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Extensions.Hosting;
 using Microsoft.Extensions.Logging;
@@ -35,6 +35,31 @@ builder.Logging.ClearProviders();
 builder.Logging.AddConsole(o => o.LogToStandardErrorThreshold = LogLevel.Trace);
 builder.Services.AddMcpServer().WithStdioServerTransport().WithTools<ProbeTools>(ProbeJson.Default.Options);
 await builder.Build().RunAsync();
+#endif
+
+#if NODES || HOST || DATA || HOSTDATA
+var request = System.Text.Json.Nodes.JsonNode.Parse(Console.In.ReadLine() ?? "{}")!;
+var answer = new System.Text.Json.Nodes.JsonObject { ["id"] = request["id"]?.DeepClone(), ["at"] = DateTimeOffset.UtcNow, ["note"] = Guid.NewGuid() };
+Console.Out.WriteLine(answer.ToJsonString());
+#endif
+#if HOST || HOSTDATA
+var builder = Host.CreateApplicationBuilder(args);
+builder.Logging.ClearProviders();
+builder.Logging.AddConsole(o => o.LogToStandardErrorThreshold = LogLevel.Trace);
+builder.Services.AddScoped<ProbeTools>();
+await builder.Build().RunAsync();
+#endif
+#if DATA || HOSTDATA
+SQLitePCL.raw.SetProvider(new SQLitePCL.SQLite3Provider_winsqlite3());
+await using var connection = new Microsoft.Data.Sqlite.SqliteConnection("Data Source=:memory:;Pooling=False");
+await connection.OpenAsync();
+await using var transaction = await connection.BeginTransactionAsync();
+await using var command = connection.CreateCommand();
+command.CommandText = "SELECT $a";
+command.Parameters.AddWithValue("$a", 5L);
+await using var reader = await command.ExecuteReaderAsync();
+await reader.ReadAsync();
+Console.Out.WriteLine(reader.GetInt64(0));
 #endif
 
 public sealed record NoteProbe(Guid Id, DateTimeOffset? UpdatedAt, string? Text);
