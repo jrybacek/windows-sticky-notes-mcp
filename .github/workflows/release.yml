@@ -56,15 +56,31 @@ jobs:
           "${{ matrix.rid }}=$version" >> $env:GITHUB_OUTPUT
           Write-Host "Bundled .NET runtime for ${{ matrix.rid }}: $version"
 
+      # A bundle is a zip of the exe and mcpb/. It's packed without the mcpb tool, so no npm
+      # package can touch a release. CI checks the manifest with that tool instead.
+      - name: Pack the Claude Desktop bundle
+        shell: pwsh
+        run: |
+          New-Item -ItemType Directory bundle/server | Out-Null
+          Copy-Item mcpb/icon.png, mcpb/ICON-LICENSE, LICENSE bundle
+          Copy-Item publish/StickyNotesMcp.exe bundle/server
+          $manifest = Get-Content -Raw mcpb/manifest.json | ConvertFrom-Json
+          $manifest.version = '${{ steps.version.outputs.version }}'
+          $manifest | ConvertTo-Json -Depth 10 | Set-Content bundle/manifest.json
+          $asset = "$PWD/publish/StickyNotesMcp-${{ matrix.rid }}.mcpb"
+          [IO.Compression.ZipFile]::CreateFromDirectory("$PWD/bundle", $asset)
+          [IO.Compression.ZipFile]::ExtractToDirectory($asset, "$PWD/unpacked")
+
       # Only the actual published single-file exe proves reflection-based tool discovery,
       # EF Core, and the self-extracting native SQLite library all still work together -
       # none of that is exercised by `dotnet build` or `dotnet test`.
+      # It runs the copy in the bundle, which is the same file, to test the bundle too.
       - name: Smoke test (win-x64 only)
         if: matrix.rid == 'win-x64'
         shell: pwsh
         run: |
           $psi = New-Object System.Diagnostics.ProcessStartInfo
-          $psi.FileName = (Resolve-Path "publish\StickyNotesMcp.exe")
+          $psi.FileName = (Resolve-Path "unpacked\server\StickyNotesMcp.exe")
           $psi.RedirectStandardInput = $true
           $psi.RedirectStandardOutput = $true
           $psi.RedirectStandardError = $true
@@ -99,10 +115,11 @@ jobs:
       - name: Rename and hash
         shell: pwsh
         run: |
-          $asset = "publish\StickyNotesMcp-${{ matrix.rid }}.exe"
-          Move-Item "publish\StickyNotesMcp.exe" $asset
-          $hash = Get-FileHash -Algorithm SHA256 $asset
-          "$($hash.Hash.ToLower())  StickyNotesMcp-${{ matrix.rid }}.exe" | Out-File -Encoding ascii "$asset.sha256"
+          Move-Item "publish\StickyNotesMcp.exe" "publish\StickyNotesMcp-${{ matrix.rid }}.exe"
+          foreach ($name in "StickyNotesMcp-${{ matrix.rid }}.exe", "StickyNotesMcp-${{ matrix.rid }}.mcpb") {
+            $hash = Get-FileHash -Algorithm SHA256 "publish\$name"
+            "$($hash.Hash.ToLower())  $name" | Out-File -Encoding ascii "publish\$name.sha256"
+          }
 
       - uses: actions/upload-artifact@v7
         with:
@@ -110,6 +127,8 @@ jobs:
           path: |
             publish/StickyNotesMcp-${{ matrix.rid }}.exe
             publish/StickyNotesMcp-${{ matrix.rid }}.exe.sha256
+            publish/StickyNotesMcp-${{ matrix.rid }}.mcpb
+            publish/StickyNotesMcp-${{ matrix.rid }}.mcpb.sha256
 
   release:
     needs: build

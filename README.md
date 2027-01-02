@@ -36,6 +36,8 @@ This [Model Context Protocol](https://modelcontextprotocol.io) server works with
 
 No .NET runtime install is required — the prebuilt release below is self-contained.
 
+**Using Claude Desktop?** [Install the extension](#claude-desktop) and skip the rest. For other clients, start with step 1.
+
 ### 1. Download
 
 Grab the latest `StickyNotesMcp-win-x64.exe` (or `StickyNotesMcp-win-arm64.exe` for ARM64 Windows devices) from the [Releases page](https://github.com/jrybacek/windows-sticky-notes-mcp/releases).
@@ -97,6 +99,17 @@ Equivalent manual edit to `%USERPROFILE%\.claude.json`, under the top-level `mcp
 > Note: MCP servers go in `.claude.json`, **not** `settings.json` — the settings schema has no MCP server field. Restart Claude Code, then run `/mcp` to confirm the `sticky-notes` server is connected.
 
 #### Claude Desktop
+
+1. Download `StickyNotesMcp-win-x64.mcpb` (or `StickyNotesMcp-win-arm64.mcpb` for ARM64 Windows devices) from the [Releases page](https://github.com/jrybacek/windows-sticky-notes-mcp/releases). It includes the server, so you don't need the exe.
+2. In Claude Desktop, open **Settings → Extensions → Advanced settings → Install Extension…** and choose the file. Claude Desktop warns that Anthropic hasn't verified the extension. You can compare the file with its `.sha256` file first.
+3. Leave **Let Claude change my notes** off to only read your notes. See [what turning it on does](#let-your-assistant-change-your-notes).
+4. Make sure the extension is turned on, then ask *"What's on my sticky notes?"*
+
+If you added the server to the config file before, remove that entry, or Claude Desktop runs it twice.
+
+##### Set it up by hand instead
+
+This uses the exe from step 1.
 
 > **Microsoft Store / MSIX build:** the in-app **Settings → Edit Config** button opens `%APPDATA%\Claude\claude_desktop_config.json`, but the Store build does **not** read that file — it reads a *virtualized* copy. Edit the virtualized path below, or your server will silently never appear.
 
@@ -167,9 +180,11 @@ By default your assistant can only read your notes. `ReadWrite` mode lets it cre
 >
 > **Why:** the app keeps your notes in memory and reads its database only when it starts. If a note changed in the database while the app was open, the app wouldn't show it, and would overwrite it the next time it saves. **Sync now** doesn't make it read the database again, and it doesn't show most changes made through Microsoft Graph.
 
-To turn it on, set `StickyNotes__Mode` to `ReadWrite` in your client's config, and restart the client.
+**With the Claude Desktop extension**, open it in **Settings → Extensions** and turn on **Let Claude change my notes**.
 
-Claude Code and Claude Desktop, in the `sticky-notes` entry. If it already has an `env` line, change that one, because a second one can be ignored:
+**With any other setup**, set `StickyNotes__Mode` to `ReadWrite` in your client's config, and restart the client.
+
+Claude Code, and Claude Desktop set up by hand, in the `sticky-notes` entry. If it already has an `env` line, change that one, because a second one can be ignored:
 
 ```json
 "env": { "StickyNotes__Mode": "ReadWrite" }

@@ -39,7 +39,7 @@ Dependencies point inward only. Core references nothing, Application and Infrast
 | `StickyNotes.Core` | The entities, one for each table the server uses, `INoteRepository`, the interface for reading and writing notes, and `IStickyNotesAppService`. |
 | `StickyNotes.Application` | `NoteService`, the rules for every source of notes: it leaves out blank ones, sorts the newest first, refuses to create a blank one and returns `NoteModel`s. |
 | `StickyNotes.Infrastructure` | `NoteRepository`, which reads and changes the database with EF Core (LINQ, no raw SQL). `NoteMarkup` for the app's formatting codes, `StickyNotesAppService` to close and open the app, `StickyNotesDbContext`, `DatabaseSnapshot` for the copy, and `StickyNotesOptions` for the database location. |
-| `StickyNotes.Mcp` | `Program.cs`, the tools in `StickyNotesTools` and `StickyNotesWriteTools`, `WithStickyNotesTools`, which offers the second only in `ReadWrite` mode, and `NoteViewModel`, the shape clients receive. |
+| `StickyNotes.Mcp` | `Program.cs`, the tools in `StickyNotesTools` and `StickyNotesWriteTools`, `WithStickyNotesTools`, which offers the second only if changes are allowed, and `NoteViewModel`, the shape clients receive. |
 
 `AddApplication` and `AddInfrastructure` register each layer's own classes. When the server starts, it checks that every registered class can be made and that the mappings are complete.
 

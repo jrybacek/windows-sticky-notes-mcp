@@ -9,7 +9,7 @@ public static class McpServerBuilderExtensions
 {
     public static IMcpServerBuilder WithStickyNotesTools(this IMcpServerBuilder builder, IConfiguration configuration)
     {
-        var mode = configuration["StickyNotes:Mode"] ?? StickyNotesMode.ReadOnly;
+        var mode = GetMode(configuration);
         builder.WithTools<StickyNotesTools>();
 
         if (mode.Equals(StickyNotesMode.ReadOnly, StringComparison.OrdinalIgnoreCase))
@@ -24,5 +24,15 @@ public static class McpServerBuilderExtensions
 
         throw new InvalidOperationException(
             $"StickyNotes:Mode is \"{mode}\". Set it to {StickyNotesMode.ReadOnly} or {StickyNotesMode.ReadWrite}.");
+    }
+
+    private static string GetMode(IConfiguration configuration)
+    {
+        return configuration.GetValue<bool?>("StickyNotes:AllowChanges") switch
+        {
+            true => StickyNotesMode.ReadWrite,
+            false => StickyNotesMode.ReadOnly,
+            null => configuration["StickyNotes:Mode"] ?? StickyNotesMode.ReadOnly
+        };
     }
 }
