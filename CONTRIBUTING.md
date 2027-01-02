@@ -35,6 +35,14 @@ It produces a native, single-file `StickyNotesMcp.exe` in `.\publish`, which mus
 
 Supported RIDs for release assets: `win-x64`, `win-arm64`.
 
+To check that an exe still answers like an earlier one, run both through the same requests. This needs Python, and only reads made-up notes:
+
+```powershell
+python test\exe\compare.py .\publish\StickyNotesMcp.exe <earlier exe>
+```
+
+`--writes` also tests the tools that change notes. They close the real Sticky Notes app, so it runs only in CI.
+
 ## Project layout
 
 See [docs/architecture.md](docs/architecture.md) for the layers and the copy-then-read design. In short: `StickyNotes.Core` holds the `Note` entity and the interfaces, `StickyNotes.Application` the `NoteService`, `StickyNotes.Infrastructure` the database and the Sticky Notes app, and `StickyNotes.Mcp` the host and the MCP tools.

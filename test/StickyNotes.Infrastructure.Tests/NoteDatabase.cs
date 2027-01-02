@@ -31,6 +31,12 @@ internal sealed class NoteDatabase : IDisposable
         return database;
     }
 
+    public void Execute(FormattableString sql)
+    {
+        using var context = Open();
+        context.Database.ExecuteSql(sql);
+    }
+
     public NoteRowContext Open()
     {
         return new NoteRowContext(Path.Combine(Directory, FileName));

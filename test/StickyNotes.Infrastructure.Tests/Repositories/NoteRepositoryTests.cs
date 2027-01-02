@@ -66,6 +66,23 @@ public class NoteRepositoryTests
     }
 
     [Fact]
+    public async Task DeleteNoteAsync_NeededByAnotherTable_DeletesNothing()
+    {
+        var row = new NoteRow("note", NewerTicks);
+        using var database = NoteDatabase.Create(row);
+        database.Execute($"CREATE TABLE Pin (NoteId TEXT REFERENCES Note (Id))");
+        database.Execute($"INSERT INTO Pin VALUES ({row.Id})");
+
+        await Assert.ThrowsAsync<NoteOperationException>(() => CreateRepository(database).DeleteNoteAsync(
+            Guid.Parse(row.Id),
+            new DateTimeOffset(NewerTicks, TimeSpan.Zero),
+            CancellationToken.None));
+
+        await using var unchangedContext = database.Open();
+        Assert.Single(unchangedContext.NoteRows);
+    }
+
+    [Fact]
     public async Task DeleteNoteAsync_RemovesTheNoteAndItsPictures_AndQueuesTheDeletion()
     {
         var row = new NoteRow("note", NewerTicks) { RemoteId = "remote" };

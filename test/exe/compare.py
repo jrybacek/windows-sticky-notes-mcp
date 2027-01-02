@@ -111,9 +111,12 @@ class Server:
         if self.process.poll() is not None:
             return "(closed)"
         try:
-            return self.lines.get(timeout=timeout)
+            answer = self.lines.get(timeout=timeout)
         except queue.Empty:
             return "(no answer)"
+        if answer == "(closed)":
+            self.lines.put(answer)
+        return answer
 
     def interrupt(self):
         """Presses Ctrl+Break, and returns what close() does."""
@@ -445,7 +448,7 @@ def interrupted_when_idle(exe):
     return [server.ask(request(1, "ping")), *server.interrupt()]
 
 
-def two_servers(exe):
+def four_servers(exe):
     with tempfile.TemporaryDirectory(ignore_cleanup_errors=True) as work:
         folder = make_database(os.path.join(work, "notes"))
         with ThreadPoolExecutor() as pool:
@@ -456,10 +459,12 @@ def two_servers(exe):
         return sorted(str("isError" in r[0]) for r in results) + texts
 
 
-def compare(name, new_lines, old_lines):
+def compare(name, new_lines, old_lines, show=False):
     new_lines, old_lines = ([normalize(line) for line in lines] for lines in (new_lines, old_lines))
     if new_lines == old_lines:
         print(f"same       {name} ({len(new_lines)} lines)")
+        if show:
+            print("\n".join(f"             {line[:230]}" for line in new_lines if not line.startswith(("live", "backup", "exit"))))
         return 0
     print(f"DIFFERENT  {name}")
     for index in range(max(len(new_lines), len(old_lines))):
@@ -467,6 +472,12 @@ def compare(name, new_lines, old_lines):
         if a != b:
             print(f"    line {index}\n      old: {b}\n      new: {a}")
     return 1
+
+
+def compare_together(scenarios, new, old, show=False):
+    with ThreadPoolExecutor(6) as pool:
+        started = [(name, pool.submit(start, new), pool.submit(start, old)) for name, start in scenarios.items()]
+        return sum(compare(name, new_lines.result(), old_lines.result(), show) for name, new_lines, old_lines in started)
 
 
 def main():
@@ -478,24 +489,21 @@ def main():
         for name, settings in start_failures().items():
             scenarios[name] = lambda exe, s=settings: [
                 "starts" if Server(exe, settings=s).process.wait(30) == 0 else "fails to start"]
-        with ThreadPoolExecutor(6) as pool:
-            started = [(name, pool.submit(start, new), pool.submit(start, old)) for name, start in scenarios.items()]
-            for name, new_lines, old_lines in started:
-                different += compare(name, new_lines.result(), old_lines.result())
+        different += compare_together(scenarios, new, old)
     if "--writes" in sys.argv:
         if os.environ.get("GITHUB_ACTIONS") != "true":
             sys.exit("The write path closes the real Sticky Notes app. Run --writes only in CI.")
         create_call = call(1, "create_sticky_note", {"text": "a"})
-        scenarios = write_scenarios()
-        scenarios.update({
+        different += compare_together(write_scenarios(), new, old, True)
+        scenarios = {
             "write tools don't exist in ReadOnly": lambda exe: run(exe, [create_call], settings={"StickyNotes__Mode": "ReadOnly"}),
             "the app is open and comes back": app_scenario,
             "the app doesn't open again": app_never_opens,
             "stopped during a change": interrupted,
             "stopped when idle": interrupted_when_idle,
-            "four servers take turns": two_servers})
+            "four servers take turns": four_servers}
         for name, start in scenarios.items():
-            different += compare(name, start(new), start(old))
+            different += compare(name, start(new), start(old), True)
     print(f"{different} scenario(s) differ")
     sys.exit(1 if different else 0)
 
