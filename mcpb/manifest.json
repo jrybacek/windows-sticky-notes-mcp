@@ -4,7 +4,7 @@
   "display_name": "Windows Sticky Notes",
   "version": "0.0.0-dev",
   "description": "Reads the notes in your Windows Sticky Notes app and, if you turn it on, changes them.",
-  "long_description": "Works with the notes in the Microsoft Sticky Notes app on this PC. It only reads them unless you turn on **Let Claude change my notes**.\n\nWith that on, Sticky Notes closes and reopens for a second or two with each change, because the app reads its database only when it starts.",
+  "long_description": "**Enabled** means Claude can read the notes in the Microsoft Sticky Notes app on this PC. It doesn't tell you whether Claude can change them too.\n\nTo check or change that, select **Configure** and look at **Let Claude change my notes**:\n\n- **Off:** Claude can only read your notes. This is how it starts.\n- **On:** Claude can also create, edit and delete notes. Sticky Notes closes and reopens for a second or two with each change, because the app reads its database only when it starts.",
   "author": {
     "name": "Joe Rybacek",
     "url": "https://github.com/jrybacek"

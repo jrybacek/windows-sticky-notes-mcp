@@ -102,7 +102,7 @@ Equivalent manual edit to `%USERPROFILE%\.claude.json`, under the top-level `mcp
 
 1. Download `StickyNotesMcp-win-x64.mcpb` (or `StickyNotesMcp-win-arm64.mcpb` for ARM64 Windows devices) from the [Releases page](https://github.com/jrybacek/windows-sticky-notes-mcp/releases). It includes the server, so you don't need the exe.
 2. In Claude Desktop, open **Settings → Extensions → Advanced settings → Install Extension…** and choose the file. Claude Desktop warns that Anthropic hasn't verified the extension. You can compare the file with its `.sha256` file first.
-3. Leave **Let Claude change my notes** off to only read your notes. See [what turning it on does](#let-your-assistant-change-your-notes).
+3. Leave **Let Claude change my notes** off to only read your notes. See [what turning it on does](#let-your-assistant-change-your-notes). The extension page says **Enabled** either way, so select **Configure** there to check.
 4. Make sure the extension is turned on, then ask *"What's on my sticky notes?"*
 
 If you added the server to the config file before, remove that entry, or Claude Desktop runs it twice.
