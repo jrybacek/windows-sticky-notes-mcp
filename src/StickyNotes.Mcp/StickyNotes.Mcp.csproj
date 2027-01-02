@@ -25,6 +25,7 @@
     <StackTraceSupport>false</StackTraceSupport>
     <DebugSymbols>false</DebugSymbols>
     <DebugType>none</DebugType>
+    <CopyOutputSymbolsToPublishDirectory>false</CopyOutputSymbolsToPublishDirectory>
   </PropertyGroup>
 
   <ItemGroup>
