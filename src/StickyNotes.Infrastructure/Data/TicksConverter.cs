@@ -1,11 +1,8 @@
-using Microsoft.EntityFrameworkCore.Storage.ValueConversion;
-
 namespace StickyNotes.Infrastructure.Data;
 
-internal sealed class TicksConverter()
-    : ValueConverter<DateTimeOffset?, long?>(d => ToTicks(d), t => ToDateTimeOffset(t))
+internal static class TicksConverter
 {
-    private static DateTimeOffset? ToDateTimeOffset(long? ticks)
+    public static DateTimeOffset? ToDateTimeOffset(long? ticks)
     {
         if (ticks is null or <= 0 || ticks > DateTimeOffset.MaxValue.Ticks)
         {
@@ -15,7 +12,7 @@ internal sealed class TicksConverter()
         return new DateTimeOffset(ticks.Value, TimeSpan.Zero);
     }
 
-    private static long? ToTicks(DateTimeOffset? dateTimeOffset)
+    public static long? ToTicks(DateTimeOffset? dateTimeOffset)
     {
         return dateTimeOffset?.UtcTicks;
     }

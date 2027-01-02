@@ -1,21 +1,17 @@
-using AutoMapper;
 using StickyNotes.Application.Models;
-using StickyNotes.Application.Models.Base;
 using StickyNotes.Core.Entities;
-using StickyNotes.Core.Entities.Base;
 
 namespace StickyNotes.Application.Mapper;
 
-internal sealed class ModelMapper : Profile
+public static class ModelMapper
 {
-    public ModelMapper()
+    public static NoteModel ToModel(Note note)
     {
-        // Base models
-        CreateMap<BaseEntity, BaseModel>();
-        CreateMap<CreatedAtBaseEntity, CreatedAtBaseModel>();
-        CreateMap<TrackedBaseEntity, TrackedBaseModel>();
+        return new NoteModel(note.Id, note.CreatedAt, note.UpdatedAt, note.DeletedAt, note.Text);
+    }
 
-        // Models
-        CreateMap<Note, NoteModel>();
+    public static IReadOnlyList<NoteModel> ToModelList(IEnumerable<Note> noteList)
+    {
+        return noteList.Select(ToModel).ToList();
     }
 }

@@ -1,11 +1,11 @@
-using AutoMapper;
 using StickyNotes.Application.Interfaces;
+using StickyNotes.Application.Mapper;
 using StickyNotes.Application.Models;
 using StickyNotes.Core.Repositories;
 
 namespace StickyNotes.Application.Services;
 
-public sealed class NoteService(INoteRepository noteRepository, IMapper mapper) : INoteService
+public sealed class NoteService(INoteRepository noteRepository) : INoteService
 {
     public async Task<NoteModel> Create(string text, CancellationToken cancellationToken)
     {
@@ -14,7 +14,7 @@ public sealed class NoteService(INoteRepository noteRepository, IMapper mapper) 
             throw new NoteOperationException("A new note needs text.");
         }
 
-        return mapper.Map<NoteModel>(await noteRepository.CreateNoteAsync(text, cancellationToken));
+        return ModelMapper.ToModel(await noteRepository.CreateNoteAsync(text, cancellationToken));
     }
 
     public Task Delete(Guid id, DateTimeOffset updatedAt, CancellationToken cancellationToken)
@@ -27,9 +27,8 @@ public sealed class NoteService(INoteRepository noteRepository, IMapper mapper) 
         var noteList = await noteRepository.GetNoteListAsync(cancellationToken);
         var sortedNoteList = noteList
             .Where(n => !string.IsNullOrWhiteSpace(n.Text))
-            .OrderByDescending(n => n.UpdatedAt)
-            .ToList();
-        return mapper.Map<List<NoteModel>>(sortedNoteList);
+            .OrderByDescending(n => n.UpdatedAt);
+        return ModelMapper.ToModelList(sortedNoteList);
     }
 
     public async Task<NoteModel> Update(
@@ -38,7 +37,7 @@ public sealed class NoteService(INoteRepository noteRepository, IMapper mapper) 
         string newText,
         CancellationToken cancellationToken)
     {
-        return mapper.Map<NoteModel>(
+        return ModelMapper.ToModel(
             await noteRepository.UpdateNoteAsync(id, oldText, newText, cancellationToken));
     }
 }

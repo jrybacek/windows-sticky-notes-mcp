@@ -1,40 +1,40 @@
-using AutoMapper;
-using Microsoft.Extensions.DependencyInjection;
-using Microsoft.Extensions.Hosting;
-using Microsoft.Extensions.Logging;
-using StickyNotes.Application.Extensions;
-using StickyNotes.Infrastructure.Extensions;
-using StickyNotes.Mcp.Extensions;
-using StickyNotes.Mcp.Filters;
-using StickyNotes.Mcp.Mapper;
+using Microsoft.Extensions.Options;
+using StickyNotes.Application.Services;
+using StickyNotes.Infrastructure.Repositories;
+using StickyNotes.Infrastructure.StickyNotesApp;
+using StickyNotes.Mcp.Configuration;
+using StickyNotes.Mcp.Constants;
+using StickyNotes.Mcp.Logging;
+using StickyNotes.Mcp.Protocol;
+using StickyNotes.Mcp.Tools;
 
-var builder = Host.CreateApplicationBuilder(
-    new HostApplicationBuilderSettings
-    {
-        Args = args,
-        ContentRootPath = AppContext.BaseDirectory
-    });
+var configuration = StickyNotesConfigurationLoader.LoadDefault(args);
+var logLock = new Lock();
+var options = Options.Create(configuration.Options);
+var appService = new StickyNotesAppService(
+    options,
+    new StderrLogger<StickyNotesAppService>(Console.Error, logLock));
+var noteRepository = new NoteRepository(
+    options,
+    appService,
+    new StderrLogger<NoteRepository>(Console.Error, logLock));
+var noteService = new NoteService(noteRepository);
+var readTools = new StickyNotesTools(noteService);
+var writeTools = configuration.Mode.Equals(StickyNotesMode.ReadWrite, StringComparison.OrdinalIgnoreCase)
+    ? new StickyNotesWriteTools(noteService)
+    : null;
+var toolRegistry = new McpToolRegistry(configuration.Mode, readTools, writeTools);
+var serverVersion = typeof(McpStdioServer).Assembly.GetName().Version?.ToString() ?? "0.0.0.0";
+using var server = new McpStdioServer(
+    toolRegistry,
+    new StderrLogger<McpStdioServer>(Console.Error, logLock),
+    serverVersion);
 
-builder.ConfigureContainer(
-    new DefaultServiceProviderFactory(
-        new ServiceProviderOptions
-        {
-            ValidateOnBuild = true,
-            ValidateScopes = true
-        }));
+using var cancellationTokenSource = new CancellationTokenSource();
+Console.CancelKeyPress += (_, eventArgs) =>
+{
+    eventArgs.Cancel = true;
+    cancellationTokenSource.Cancel();
+};
 
-builder.Logging.ClearProviders();
-builder.Logging.AddConsole(o => o.LogToStandardErrorThreshold = LogLevel.Trace);
-
-builder.Services
-    .AddApplication()
-    .AddInfrastructure(builder.Configuration)
-    .AddAutoMapper(typeof(ViewModelMapper).Assembly)
-    .AddMcpServer()
-    .WithStdioServerTransport()
-    .WithRequestFilters(f => f.AddCallToolFilter(ToolErrorFilter.ShowNoteErrors))
-    .WithStickyNotesTools(builder.Configuration);
-
-using var host = builder.Build();
-host.Services.GetRequiredService<IMapper>().ConfigurationProvider.AssertConfigurationIsValid();
-await host.RunAsync();
+await server.RunAsync(Console.OpenStandardInput(), Console.OpenStandardOutput(), cancellationTokenSource.Token);

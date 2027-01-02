@@ -1,21 +1,17 @@
-using AutoMapper;
 using StickyNotes.Application.Models;
-using StickyNotes.Application.Models.Base;
 using StickyNotes.Mcp.ViewModels;
-using StickyNotes.Mcp.ViewModels.Base;
 
 namespace StickyNotes.Mcp.Mapper;
 
-internal sealed class ViewModelMapper : Profile
+public static class ViewModelMapper
 {
-    public ViewModelMapper()
+    public static NoteViewModel ToViewModel(NoteModel model)
     {
-        // Base view models
-        CreateMap<BaseModel, BaseViewModel>().ReverseMap();
-        CreateMap<CreatedAtBaseModel, CreatedAtBaseViewModel>().ReverseMap();
-        CreateMap<TrackedBaseModel, TrackedBaseViewModel>().ReverseMap();
+        return new NoteViewModel(model.Id, model.CreatedAt, model.UpdatedAt, model.DeletedAt, model.Text);
+    }
 
-        // View models
-        CreateMap<NoteModel, NoteViewModel>().ReverseMap();
+    public static IReadOnlyList<NoteViewModel> ToViewModelList(IEnumerable<NoteModel> modelList)
+    {
+        return modelList.Select(ToViewModel).ToList();
     }
 }

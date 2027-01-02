@@ -1,0 +1,332 @@
+name: Small Exe (neon)
+
+on:
+  push:
+    branches:
+      - users/jrybacek/small-exe-neon
+
+permissions:
+  contents: read
+
+jobs:
+  build-and-verify:
+    runs-on: windows-latest
+    steps:
+      - uses: actions/checkout@v7
+
+      - uses: actions/setup-dotnet@v6
+
+      - name: Restore, build, and run unit tests
+        run: dotnet test StickyNotes.slnx -c Release
+
+      - name: Publish win-x64 Native AOT
+        run: dotnet publish src/StickyNotes.Mcp/StickyNotes.Mcp.csproj -c Release -r win-x64 -o publish/win-x64
+
+      - name: Publish win-arm64 Native AOT
+        run: dotnet publish src/StickyNotes.Mcp/StickyNotes.Mcp.csproj -c Release -r win-arm64 -o publish/win-arm64
+
+      - name: Verify single-file output and exact sizes
+        shell: pwsh
+        run: |
+          $limit = 5242880
+          foreach ($rid in @('win-x64', 'win-arm64')) {
+            $files = @(Get-ChildItem -File "publish/$rid")
+            Write-Host "=== $rid publish files ==="
+            $files | Format-Table Name, Length -AutoSize | Out-String | Write-Host
+            if ($files.Count -ne 1 -or $files[0].Name -ne 'StickyNotesMcp.exe') {
+              throw "Expected single file StickyNotesMcp.exe in publish/$rid, found $($files.Name -join ', ')"
+            }
+            $size = $files[0].Length
+            $mib = [Math]::Round($size / 1MB, 3)
+            Write-Host "$rid StickyNotesMcp.exe exact size: $size bytes ($mib MiB) [limit: $limit bytes]"
+            if ($size -ge $limit) {
+              throw "$rid exe is $size bytes (>= 5 MiB limit $limit)"
+            }
+          }
+
+      - name: Inspect PE headers and DLL imports (no .NET runtime)
+        shell: pwsh
+        run: |
+          $dumpbin = Get-ChildItem "C:\Program Files\Microsoft Visual Studio\*\*\VC\Tools\MSVC\*\bin\Hostx64\x64\dumpbin.exe" -ErrorAction SilentlyContinue | Select-Object -First 1 -ExpandProperty FullName
+          if (-not $dumpbin) { throw "dumpbin.exe not found" }
+          foreach ($rid in @('win-x64', 'win-arm64')) {
+            $exe = (Resolve-Path "publish/$rid/StickyNotesMcp.exe").Path
+            Write-Host "=== PE imports for $rid ==="
+            $imports = & $dumpbin /dependents $exe
+            $imports | Out-String | Write-Host
+            $joined = $imports -join "`n"
+            foreach ($forbidden in @('hostfxr', 'coreclr', 'clrjit', 'hostpolicy', 'mscoree')) {
+              if ($joined -match $forbidden) {
+                throw "$rid imports forbidden .NET runtime DLL matching '$forbidden'"
+              }
+            }
+            $headers = (& $dumpbin /headers $exe) -join "`n"
+            if ($headers -match 'CLR Header' -and $headers -notmatch '0\s+\[\s*0\]\s+RVA\s+\[size\]\s+of\s+CLR\s+Header') {
+              Write-Host "CLR Header line check:"
+              ($headers -split "`n" | Where-Object { $_ -match 'CLR' }) | Write-Host
+            }
+            $clrLines = ($headers -split "`n") | Where-Object { $_ -match 'CLR' }
+            Write-Host "=== CLR header lines ($rid) ==="
+            if ($clrLines) { $clrLines | Write-Host } else { Write-Host "(no CLR header)" }
+          }
+
+      - name: End-to-end test built win-x64 exe (clean env, protocol, settings, and write path)
+        shell: pwsh
+        run: |
+          $ErrorActionPreference = 'Stop'
+          $exeDir = (Resolve-Path "publish/win-x64").Path
+          $exe = Join-Path $exeDir "StickyNotesMcp.exe"
+
+          function Invoke-Mcp {
+            param(
+              [string]$ExePath,
+              [string[]]$Lines,
+              [hashtable]$EnvVars = @{},
+              [string[]]$ArgsList = @(),
+              [string]$WorkingDirectory = $PWD.Path,
+              [switch]$StripDotNetEnv
+            )
+            $psi = New-Object System.Diagnostics.ProcessStartInfo
+            $psi.FileName = $ExePath
+            $psi.WorkingDirectory = $WorkingDirectory
+            $psi.RedirectStandardInput = $true
+            $psi.RedirectStandardOutput = $true
+            $psi.RedirectStandardError = $true
+            $psi.UseShellExecute = $false
+            $psi.StandardOutputEncoding = [System.Text.Encoding]::UTF8
+            $psi.StandardErrorEncoding = [System.Text.Encoding]::UTF8
+            foreach ($a in $ArgsList) { $psi.ArgumentList.Add($a) }
+            if ($StripDotNetEnv) {
+              $psi.EnvironmentVariables['PATH'] = "$env:SystemRoot\System32;$env:SystemRoot"
+              $psi.EnvironmentVariables['DOTNET_ROOT'] = 'C:\nonexistent-dotnet-root'
+              $psi.EnvironmentVariables['DOTNET_MULTILEVEL_LOOKUP'] = '0'
+            }
+            foreach ($k in $EnvVars.Keys) {
+              $psi.EnvironmentVariables[$k] = $EnvVars[$k]
+            }
+            $proc = [System.Diagnostics.Process]::Start($psi)
+            $responses = New-Object System.Collections.Generic.List[string]
+            foreach ($line in $Lines) {
+              $proc.StandardInput.WriteLine($line)
+              $proc.StandardInput.Flush()
+              if ($line -match '"id"\s*:') {
+                $task = $proc.StandardOutput.ReadLineAsync()
+                if (-not $task.Wait(15000)) {
+                  $stderr = $proc.StandardError.ReadToEnd()
+                  if (-not $proc.HasExited) { $proc.Kill() }
+                  throw "Timeout waiting for response to: $line`nSTDERR: $stderr"
+                }
+                if ($null -eq $task.Result) {
+                  $stderr = $proc.StandardError.ReadToEnd()
+                  throw "EOF waiting for response to: $line`nSTDERR: $stderr"
+                }
+                $responses.Add($task.Result)
+              }
+            }
+            $proc.StandardInput.Close()
+            if (-not $proc.WaitForExit(10000)) { $proc.Kill() }
+            $errText = $proc.StandardError.ReadToEnd()
+            return [pscustomobject]@{
+              ExitCode = $proc.ExitCode
+              Responses = $responses
+              Stderr = $errText
+            }
+          }
+
+          $init24 = '{"jsonrpc":"2.0","id":1,"method":"initialize","params":{"protocolVersion":"2024-11-05","capabilities":{},"clientInfo":{"name":"ci-test","version":"1.0"}}}'
+          $inited = '{"jsonrpc":"2.0","method":"notifications/initialized"}'
+          $ping = '{"jsonrpc":"2.0","id":2,"method":"ping"}'
+          $list = '{"jsonrpc":"2.0","id":3,"method":"tools/list"}'
+          $meta26 = '{"io.modelcontextprotocol/protocolVersion":"2026-07-28","io.modelcontextprotocol/clientCapabilities":{}}'
+
+          # 1. Clean environment without .NET on PATH or DOTNET_ROOT + ReadOnly default
+          $ro = Invoke-Mcp -ExePath $exe -StripDotNetEnv -Lines @($init24, $inited, $ping, $list)
+          if ($ro.ExitCode -ne 0) { throw "Clean-env RO exited with $($ro.ExitCode): $($ro.Stderr)" }
+          $roInit = $ro.Responses[0] | ConvertFrom-Json
+          if ($roInit.result.serverInfo.name -ne 'StickyNotesMcp') { throw "Unexpected serverInfo: $($ro.Responses[0])" }
+          $roTools = ($ro.Responses[2] | ConvertFrom-Json).result.tools
+          if ($roTools.Count -ne 1 -or $roTools[0].name -ne 'get_sticky_notes') { throw "Expected 1 RO tool, got: $($ro.Responses[2])" }
+          Write-Host "1. Clean-env (no .NET) ReadOnly initialize/ping/tools/list passed."
+
+          # 2. ReadWrite via StickyNotes__Mode and via StickyNotes__AllowChanges
+          $rwMode = Invoke-Mcp -ExePath $exe -StripDotNetEnv -EnvVars @{ StickyNotes__Mode = 'ReadWrite' } -Lines @($init24, $inited, $list)
+          $rwModeNames = (($rwMode.Responses[1] | ConvertFrom-Json).result.tools | ForEach-Object { $_.name } | Sort-Object) -join ','
+          if ($rwModeNames -ne 'create_sticky_note,delete_sticky_note,edit_sticky_note,get_sticky_notes') { throw "Bad RW Mode tools: $rwModeNames" }
+
+          $rwAllow = Invoke-Mcp -ExePath $exe -StripDotNetEnv -EnvVars @{ StickyNotes__AllowChanges = 'true' } -Lines @($init24, $inited, $list)
+          $rwAllowNames = (($rwAllow.Responses[1] | ConvertFrom-Json).result.tools | ForEach-Object { $_.name } | Sort-Object) -join ','
+          if ($rwAllowNames -ne 'create_sticky_note,delete_sticky_note,edit_sticky_note,get_sticky_notes') { throw "Bad RW AllowChanges tools: $rwAllowNames" }
+
+          $roOverride = Invoke-Mcp -ExePath $exe -StripDotNetEnv -EnvVars @{ StickyNotes__Mode = 'ReadWrite'; StickyNotes__AllowChanges = 'false' } -Lines @($init24, $inited, $list)
+          $roOverrideNames = (($roOverride.Responses[1] | ConvertFrom-Json).result.tools | ForEach-Object { $_.name }) -join ','
+          if ($roOverrideNames -ne 'get_sticky_notes') { throw "AllowChanges=false did not win over Mode=ReadWrite: $roOverrideNames" }
+          Write-Host "2. Mode & AllowChanges precedence passed."
+
+          # 3. Invalid mode/allowChanges must fail startup
+          foreach ($badEnv in @( @{ StickyNotes__Mode = 'Write' }, @{ StickyNotes__AllowChanges = 'yes' } )) {
+            $psi = New-Object System.Diagnostics.ProcessStartInfo
+            $psi.FileName = $exe
+            $psi.RedirectStandardError = $true
+            $psi.UseShellExecute = $false
+            foreach ($k in $badEnv.Keys) { $psi.EnvironmentVariables[$k] = $badEnv[$k] }
+            $p = [System.Diagnostics.Process]::Start($psi)
+            if (-not $p.WaitForExit(10000)) { $p.Kill(); throw "Invalid config did not exit!" }
+            if ($p.ExitCode -eq 0) { throw "Invalid config exited 0!" }
+          }
+          Write-Host "3. Invalid config startup failure passed."
+
+          # 4. appsettings.json beside exe works; appsettings.json in CWD is ignored
+          $cwdDir = Join-Path $env:RUNNER_TEMP "sticky-cwd-test"
+          New-Item -ItemType Directory -Force -Path $cwdDir | Out-Null
+          '{"StickyNotes":{"Mode":"ReadWrite"}}' | Set-Content (Join-Path $cwdDir "appsettings.json") -Encoding UTF8
+          $cwdCheck = Invoke-Mcp -ExePath $exe -WorkingDirectory $cwdDir -Lines @($init24, $inited, $list)
+          $cwdTools = ($cwdCheck.Responses[1] | ConvertFrom-Json).result.tools
+          if ($cwdTools.Count -ne 1) { throw "CWD appsettings.json was NOT ignored!" }
+
+          $exeCopyDir = Join-Path $env:RUNNER_TEMP "sticky-beside-test"
+          New-Item -ItemType Directory -Force -Path $exeCopyDir | Out-Null
+          Copy-Item $exe $exeCopyDir
+          '{"StickyNotes":{"Mode":"ReadWrite"}}' | Set-Content (Join-Path $exeCopyDir "appsettings.json") -Encoding UTF8
+          $besideCheck = Invoke-Mcp -ExePath (Join-Path $exeCopyDir "StickyNotesMcp.exe") -Lines @($init24, $inited, $list)
+          if ((($besideCheck.Responses[1] | ConvertFrom-Json).result.tools).Count -ne 4) { throw "appsettings.json beside exe did not enable ReadWrite!" }
+          $cliOverride = Invoke-Mcp -ExePath (Join-Path $exeCopyDir "StickyNotesMcp.exe") -ArgsList @('--StickyNotes:Mode=ReadOnly') -Lines @($init24, $inited, $list)
+          if ((($cliOverride.Responses[1] | ConvertFrom-Json).result.tools).Count -ne 1) { throw "CLI arg did not override appsettings.json!" }
+          Write-Host "4. appsettings.json scoping & CLI override passed."
+
+          # 5. Synthetic SQLite DB read + full write path (create, edit replace, edit append, delete safety check, delete with media & sync queue)
+          $dbDir = Join-Path $env:RUNNER_TEMP "sticky-synth-db"
+          New-Item -ItemType Directory -Force -Path (Join-Path $dbDir "media") | Out-Null
+          $dbPath = Join-Path $dbDir "plum.sqlite"
+          $picPath = Join-Path $dbDir "media\pic.png"
+          "fake-png" | Set-Content $picPath -Encoding Ascii
+
+          python -c @"
+          import sqlite3, uuid
+          con = sqlite3.connect(r'$dbPath')
+          con.execute('PRAGMA journal_mode=WAL;')
+          con.execute('''CREATE TABLE Note (
+              Id TEXT PRIMARY KEY,
+              CreatedAt INTEGER,
+              UpdatedAt INTEGER,
+              DeletedAt INTEGER,
+              IsFutureNote INTEGER,
+              IsOpen INTEGER,
+              ParentId TEXT,
+              RemoteId TEXT,
+              Text TEXT,
+              Theme TEXT
+          )''')
+          con.execute('''CREATE TABLE Media (
+              Id TEXT PRIMARY KEY,
+              LocalFileRelativePath TEXT,
+              ParentId TEXT
+          )''')
+          con.execute('''CREATE TABLE SyncState (
+              Id TEXT PRIMARY KEY,
+              DeltaToken TEXT,
+              OutboundQueueJson TEXT
+          )''')
+          con.execute('''CREATE TABLE User (
+              Id TEXT PRIMARY KEY
+          )''')
+          user_id = str(uuid.uuid4())
+          note_id = '11111111-1111-1111-1111-111111111111'
+          con.execute('INSERT INTO User (Id) VALUES (?)', (user_id,))
+          con.execute('INSERT INTO SyncState (Id, DeltaToken, OutboundQueueJson) VALUES (?, ?, ?)', (str(uuid.uuid4()), 'delta-tok', '[]'))
+          con.execute('''INSERT INTO Note (Id, CreatedAt, UpdatedAt, DeletedAt, IsFutureNote, IsOpen, ParentId, RemoteId, Text, Theme)
+                         VALUES (?, ?, ?, NULL, 0, 1, ?, ?, ?, ?)''',
+                      (note_id, 638527968000000000, 638527968000000000, user_id, 'remote-1', r'\id=a \b Buy milk\b0 ', 'Pink'))
+          con.execute('INSERT INTO Media (Id, LocalFileRelativePath, ParentId) VALUES (?, ?, ?)',
+                      (str(uuid.uuid4()), 'ms-appdata:///local/media/pic.png', note_id))
+          con.commit()
+          con.close()
+          "@
+
+          $envDb = @{ StickyNotes__SourceDirectory = $dbDir; StickyNotes__Mode = 'ReadWrite' }
+
+          # Read both pre-2026 and 2026-07-28 + server/discover
+          $readRes = Invoke-Mcp -ExePath $exe -StripDotNetEnv -EnvVars $envDb -Lines @(
+            $init24,
+            $inited,
+            '{"jsonrpc":"2.0","id":10,"method":"tools/call","params":{"name":"get_sticky_notes","arguments":{}}}',
+            "{`"jsonrpc`":`"2.0`",`"id`":11,`"method`":`"server/discover`",`"params`":{`"_meta`":$meta26}}",
+            "{`"jsonrpc`":`"2.0`",`"id`":12,`"method`":`"tools/call`",`"params`":{`"name`":`"get_sticky_notes`",`"arguments`":{},`"_meta`":$meta26}}"
+          )
+          $r10 = $readRes.Responses[1] | ConvertFrom-Json
+          if ($r10.result.structuredContent.result.Count -ne 1 -or $r10.result.structuredContent.result[0].text -ne 'Buy milk') {
+            throw "Unexpected pre-2026 get_sticky_notes: $($readRes.Responses[1])"
+          }
+          $r11 = $readRes.Responses[2] | ConvertFrom-Json
+          if ($r11.result.resultType -ne 'complete') { throw "Unexpected server/discover: $($readRes.Responses[2])" }
+          $r12 = $readRes.Responses[3] | ConvertFrom-Json
+          if ($r12.result.structuredContent.Count -ne 1 -or $r12.result.structuredContent[0].text -ne 'Buy milk') {
+            throw "Unexpected 2026-07-28 get_sticky_notes: $($readRes.Responses[3])"
+          }
+          Write-Host "5a. Read (pre-2026 + 2026-07-28 + discover) passed."
+
+          # Create, edit (replace + append), delete (stale fails, exact succeeds), and blank create error
+          $writeRes = Invoke-Mcp -ExePath $exe -StripDotNetEnv -EnvVars $envDb -Lines @(
+            $init24,
+            $inited,
+            '{"jsonrpc":"2.0","id":20,"method":"tools/call","params":{"name":"create_sticky_note","arguments":{"text":"   "}}}',
+            '{"jsonrpc":"2.0","id":21,"method":"tools/call","params":{"name":"create_sticky_note","arguments":{"text":"Second note"}}}',
+            '{"jsonrpc":"2.0","id":22,"method":"tools/call","params":{"name":"edit_sticky_note","arguments":{"id":"11111111-1111-1111-1111-111111111111","oldText":"milk","newText":"oat milk"}}}',
+            '{"jsonrpc":"2.0","id":23,"method":"tools/call","params":{"name":"edit_sticky_note","arguments":{"id":"11111111-1111-1111-1111-111111111111","newText":"eggs"}}}'
+          )
+          $r20 = $writeRes.Responses[1] | ConvertFrom-Json
+          if (-not $r20.result.isError -or $r20.result.content[0].text -ne 'A new note needs text.') {
+            throw "Blank note error mismatch: $($writeRes.Responses[1])"
+          }
+          $r21 = $writeRes.Responses[2] | ConvertFrom-Json
+          if ($r21.result.structuredContent.text -ne 'Second note') { throw "Create failed: $($writeRes.Responses[2])" }
+          $r22 = $writeRes.Responses[3] | ConvertFrom-Json
+          if ($r22.result.structuredContent.text -ne 'Buy oat milk') { throw "Edit replace failed: $($writeRes.Responses[3])" }
+          $r23 = $writeRes.Responses[4] | ConvertFrom-Json
+          if ($r23.result.structuredContent.text -ne "Buy oat milk`neggs") { throw "Edit append failed: $($writeRes.Responses[4])" }
+          $updatedAtAfterEdit = $r23.result.structuredContent.updatedAt
+
+          # Delete stale fails, delete exact succeeds
+          $delRes = Invoke-Mcp -ExePath $exe -StripDotNetEnv -EnvVars $envDb -Lines @(
+            $init24,
+            $inited,
+            '{"jsonrpc":"2.0","id":24,"method":"tools/call","params":{"name":"delete_sticky_note","arguments":{"id":"11111111-1111-1111-1111-111111111111","updatedAt":"2020-01-01T00:00:00+00:00"}}}',
+            "{`"jsonrpc`":`"2.0`",`"id`":25,`"method`":`"tools/call`",`"params`":{`"name`":`"delete_sticky_note`",`"arguments`":{`"id`":`"11111111-1111-1111-1111-111111111111`",`"updatedAt`":`"$updatedAtAfterEdit`"}}}"
+          )
+          $r24 = $delRes.Responses[1] | ConvertFrom-Json
+          if (-not $r24.result.isError -or $r24.result.content[0].text -notmatch 'changed after it was read') {
+            throw "Stale delete should fail: $($delRes.Responses[1])"
+          }
+          $r25 = $delRes.Responses[2] | ConvertFrom-Json
+          if ($r25.result.content[0].text -ne 'Deleted.' -or $null -ne $r25.result.PSObject.Properties['structuredContent']) {
+            throw "Delete failed: $($delRes.Responses[2])"
+          }
+
+          # Verify DB state, backup pruning, picture backup & deletion, and sync queue
+          if (Test-Path $picPath) { throw "Deleted note picture was not removed!" }
+          $backups = @(Get-ChildItem -Directory $dbDir -Filter "mcp-backup-*")
+          if ($backups.Count -ne 1) { throw "Expected 1 backup folder, found $($backups.Count)" }
+          if (-not (Test-Path (Join-Path $backups[0].FullName "pic.png"))) { throw "Deleted picture was not backed up!" }
+
+          python -c @"
+          import json, sqlite3
+          con = sqlite3.connect(r'$dbPath')
+          notes = con.execute('SELECT Id, Text, Theme, IsOpen FROM Note').fetchall()
+          assert len(notes) == 1 and 'Second note' in notes[0][1] and notes[0][2] == 'Yellow' and notes[0][3] == 1, f'Bad notes: {notes}'
+          media = con.execute('SELECT * FROM Media').fetchall()
+          assert len(media) == 0, f'Expected empty Media: {media}'
+          queue = json.loads(con.execute('SELECT OutboundQueueJson FROM SyncState').fetchone()[0])
+          types = [(e['type'], e.get('remoteNoteId')) for e in queue]
+          assert ('create', None) in types and ('delete', 'remote-1') in types, f'Bad queue: {queue}'
+          print('DB verification passed:', types)
+          "@
+          Write-Host "5b. Full synthetic write path passed."
+
+      - uses: actions/upload-artifact@v7
+        with:
+          name: small-exe-neon-win-x64
+          path: publish/win-x64/StickyNotesMcp.exe
+
+      - uses: actions/upload-artifact@v7
+        with:
+          name: small-exe-neon-win-arm64
+          path: publish/win-arm64/StickyNotesMcp.exe

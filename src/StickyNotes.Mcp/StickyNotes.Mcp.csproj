@@ -3,7 +3,6 @@
   <PropertyGroup>
     <OutputType>Exe</OutputType>
     <AssemblyName>StickyNotesMcp</AssemblyName>
-    <!-- Releases take their version from the tag. See docs/releasing.md. -->
     <Version>0.0.0-dev</Version>
     <Authors>Joe Rybacek</Authors>
     <Description>An MCP server that reads the notes in your Windows Sticky Notes app and, if you turn it on, changes them.</Description>
@@ -12,25 +11,29 @@
     <RuntimeIdentifiers>win-x64;win-arm64</RuntimeIdentifiers>
   </PropertyGroup>
 
-  <!-- Only applies when publishing for a specific runtime (e.g. `dotnet publish -r win-x64`),
-       so `dotnet build`/`dotnet test` without a RID are unaffected. Trimming/AOT are
-       deliberately NOT enabled: the MCP SDK uses reflection to read the tools, and EF
-       Core is reflection-heavy, so trimming would silently strip tool registration. -->
   <PropertyGroup Condition="'$(RuntimeIdentifier)' != ''">
-    <SelfContained>true</SelfContained>
-    <PublishSingleFile>true</PublishSingleFile>
-    <IncludeNativeLibrariesForSelfExtract>true</IncludeNativeLibrariesForSelfExtract>
-    <EnableCompressionInSingleFile>true</EnableCompressionInSingleFile>
+    <PublishAot>true</PublishAot>
+    <OptimizationPreference>Size</OptimizationPreference>
+    <InvariantGlobalization>true</InvariantGlobalization>
+    <IlcFoldIdenticalMethodBodies>true</IlcFoldIdenticalMethodBodies>
+    <EventSourceSupport>false</EventSourceSupport>
+    <DebuggerSupport>false</DebuggerSupport>
+    <HttpActivityPropagationSupport>false</HttpActivityPropagationSupport>
+    <MetadataUpdaterSupport>false</MetadataUpdaterSupport>
+    <AutoreleasePoolSupport>false</AutoreleasePoolSupport>
+    <EnableUnsafeBinaryFormatterSerialization>false</EnableUnsafeBinaryFormatterSerialization>
+    <StackTraceSupport>false</StackTraceSupport>
+    <DebugSymbols>false</DebugSymbols>
+    <DebugType>none</DebugType>
   </PropertyGroup>
+
+  <ItemGroup>
+    <InternalsVisibleTo Include="StickyNotes.Mcp.Tests" />
+  </ItemGroup>
 
   <ItemGroup>
     <ProjectReference Include="..\StickyNotes.Application\StickyNotes.Application.csproj" />
     <ProjectReference Include="..\StickyNotes.Infrastructure\StickyNotes.Infrastructure.csproj" />
-  </ItemGroup>
-
-  <ItemGroup>
-    <PackageReference Include="Microsoft.Extensions.Hosting" Version="11.0.1" />
-    <PackageReference Include="ModelContextProtocol" Version="2.5.0" />
   </ItemGroup>
 
 </Project>
