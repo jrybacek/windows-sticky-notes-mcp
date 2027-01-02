@@ -1,3 +1,4 @@
+using Microsoft.Extensions.Configuration;
 using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Extensions.Hosting;
 using Microsoft.Extensions.Logging;
@@ -5,12 +6,21 @@ using StickyNotes.Application.Extensions;
 using StickyNotes.Infrastructure.Extensions;
 using StickyNotes.Mcp.Extensions;
 
-var builder = Host.CreateApplicationBuilder(
+var configuration = new ConfigurationManager();
+configuration.AddEnvironmentVariables("DOTNET_").AddCommandLine(args);
+
+var builder = Host.CreateEmptyApplicationBuilder(
     new HostApplicationBuilderSettings
     {
-        Args = args,
+        Configuration = configuration,
         ContentRootPath = AppContext.BaseDirectory
     });
+
+builder.Configuration
+    .AddJsonFile("appsettings.json", true, false)
+    .AddJsonFile($"appsettings.{builder.Environment.EnvironmentName}.json", true, false)
+    .AddEnvironmentVariables()
+    .AddCommandLine(args);
 
 builder.ConfigureContainer(
     new DefaultServiceProviderFactory(
@@ -20,8 +30,9 @@ builder.ConfigureContainer(
             ValidateScopes = true
         }));
 
-builder.Logging.ClearProviders();
-builder.Logging.AddConsole(o => o.LogToStandardErrorThreshold = LogLevel.Trace);
+builder.Logging
+    .AddConfiguration(builder.Configuration.GetSection("Logging"))
+    .AddConsole(o => o.LogToStandardErrorThreshold = LogLevel.Trace);
 
 builder.Services
     .AddApplication()

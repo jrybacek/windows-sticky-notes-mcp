@@ -4,7 +4,6 @@ using StickyNotes.Mcp.Mapper;
 using StickyNotes.Mcp.Protocol;
 using StickyNotes.Mcp.ViewModels;
 using System.Text.Json;
-using System.Text.Json.Nodes;
 
 namespace StickyNotes.Mcp.Tools;
 
@@ -120,8 +119,8 @@ internal sealed class StickyNotesWriteTools(INoteService noteService)
         return (await noteService.Update(id, oldText, newText, cancellationToken)).ToViewModel();
     }
 
-    private static JsonNode ToJson(NoteViewModel note)
+    private static string ToJson(NoteViewModel note)
     {
-        return JsonSerializer.SerializeToNode(note, ViewModelJsonContext.Default.NoteViewModel)!;
+        return JsonSerializer.Serialize(note, ViewModelJsonContext.Default.NoteViewModel);
     }
 }

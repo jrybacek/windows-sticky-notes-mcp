@@ -154,6 +154,12 @@ internal sealed class ProtocolNegotiator
         }
 
         var metadata = request.Params.GetMember("_meta");
+
+        if (metadata is not (null or { ValueKind: JsonValueKind.Object or JsonValueKind.Null }))
+        {
+            throw new JsonException("The metadata isn't an object.");
+        }
+
         var requestedVersion = metadata.GetMember(VersionKey).GetText();
 
         if (_version is null && (requestedVersion is null || ProtocolVersion.HandshakeList.Contains(requestedVersion)))
@@ -190,7 +196,13 @@ internal sealed class ProtocolNegotiator
             throw new JsonException("The initialize request isn't complete.");
         }
 
-        CheckClient(parameters.GetMember("clientInfo"));
+        var client = parameters.GetMember("clientInfo") ?? throw new JsonException("The client is missing.");
+
+        if (client.ValueKind != JsonValueKind.Null)
+        {
+            CheckClient(client);
+        }
+
         return version.GetString();
     }
 

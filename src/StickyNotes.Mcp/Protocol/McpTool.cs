@@ -4,23 +4,22 @@ namespace StickyNotes.Mcp.Protocol;
 
 internal sealed class McpTool
 {
-    private readonly Func<IServiceProvider, ToolArguments, CancellationToken, Task<JsonNode>> _call;
+    private readonly Func<IServiceProvider, ToolArguments, CancellationToken, Task<string>> _call;
     private readonly string _definition;
+    private readonly bool _hasOutputSchema;
     private readonly bool _returnsList;
 
     public McpTool(
         string definition,
-        Func<IServiceProvider, ToolArguments, CancellationToken, Task<JsonNode>> call)
+        Func<IServiceProvider, ToolArguments, CancellationToken, Task<string>> call)
     {
         _call = call;
         _definition = definition;
         var tool = JsonNode.Parse(definition)!;
         Name = tool["name"]!.GetValue<string>();
-        HasOutputSchema = tool["outputSchema"] is not null;
+        _hasOutputSchema = tool["outputSchema"] is not null;
         _returnsList = tool["outputSchema"]?["type"]?.GetValue<string>() == "array";
     }
-
-    public bool HasOutputSchema { get; }
 
     public string Name { get; }
 
@@ -30,14 +29,12 @@ internal sealed class McpTool
         bool allowsLists,
         CancellationToken cancellationToken)
     {
-        var output = await _call(services, arguments, cancellationToken);
-        var result = new JsonObject
-        {
-            ["content"] = CreateContent(HasOutputSchema ? output.ToJsonString() : output.GetValue<string>())
-        };
+        var text = await _call(services, arguments, cancellationToken);
+        var result = new JsonObject { ["content"] = CreateContent(text) };
 
-        if (HasOutputSchema)
+        if (_hasOutputSchema)
         {
+            var output = JsonNode.Parse(text);
             result["structuredContent"] = _returnsList && !allowsLists ? new JsonObject { ["result"] = output } : output;
         }
 

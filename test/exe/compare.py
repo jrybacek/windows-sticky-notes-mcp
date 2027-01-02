@@ -95,13 +95,19 @@ class Server:
     def _read(self):
         for line in self.process.stdout:
             self.lines.put(line.decode("utf-8").rstrip("\r\n"))
+        self.lines.put("(closed)")
 
     def send(self, line):
         self.process.stdin.write(line.encode("utf-8") + b"\n")
         self.process.stdin.flush()
 
     def ask(self, line, timeout=60):
-        self.send(line)
+        try:
+            self.send(line)
+        except OSError:
+            return "(closed)"
+        if self.process.poll() is not None:
+            return "(closed)"
         try:
             return self.lines.get(timeout=timeout)
         except queue.Empty:
@@ -109,7 +115,10 @@ class Server:
 
     def close(self):
         """Ends input, and returns the exit code and any output nobody asked for."""
-        self.process.stdin.close()
+        try:
+            self.process.stdin.close()
+        except OSError:
+            pass
         try:
             code = self.process.wait(20)
         except subprocess.TimeoutExpired:
@@ -119,7 +128,8 @@ class Server:
         rest = []
         while not self.lines.empty():
             rest.append(self.lines.get())
-        return [f"exit {code}", *rest]
+        rest = [line for line in rest if line != "(closed)"]
+        return ["exit 0" if code == 0 else "exit with an error", *rest]
 
 
 def request(number, method, parameters=None):
@@ -193,17 +203,17 @@ def read_scenarios(work):
     listed = [initialize(), request(1, "tools/list")]
     modern = {"_meta": META}
 
-    def beside_exe(settings_json, settings=None):
+    def beside_exe(settings_json, settings=None, file_name="appsettings.json"):
         def start(exe):
             folder = tempfile.mkdtemp(dir=work)
             copy = shutil.copy(exe, os.path.join(folder, "StickyNotesMcp.exe"))
-            with open(os.path.join(folder, "appsettings.json"), "w") as file:
+            with open(os.path.join(folder, file_name), "w") as file:
                 file.write(settings_json)
             return run(copy, listed, settings=settings)
         return start
 
-    def simple(lines, **options):
-        return lambda exe: run(exe, lines, folder=options.pop("folder", notes), **options)
+    def simple(lines, folder=notes, **options):
+        return lambda exe: run(exe, lines, folder=folder, **options)
 
     def each(lines, **options):
         return lambda exe: [a for line in lines for a in run(exe, [line], folder=notes, **options)]
@@ -232,6 +242,12 @@ def read_scenarios(work):
         "tools with AllowChanges empty": simple(listed, settings={allow: ""}),
         "tools from command line": simple(listed, arguments=["--StickyNotes:Mode=ReadWrite"]),
         "tools from appsettings.json beside the exe": beside_exe('{"StickyNotes": {"Mode": "ReadWrite"}}'),
+        "tools from appsettings.Production.json": beside_exe(
+            '{"StickyNotes": {"Mode": "ReadWrite"}}', file_name="appsettings.Production.json"),
+        "tools from appsettings.Staging.json": beside_exe(
+            '{"StickyNotes": {"Mode": "ReadWrite"}}', {"DOTNET_ENVIRONMENT": "Staging"}, "appsettings.Staging.json"),
+        "broken appsettings.json": beside_exe('{"StickyNotes"'),
+        "tools from a DOTNET_ variable": simple(listed, settings={"DOTNET_StickyNotes__Mode": "ReadWrite"}),
         "environment wins over appsettings.json": beside_exe('{"StickyNotes": {"Mode": "ReadWrite"}}', {mode: "ReadOnly"}),
         "appsettings.json in the start folder is ignored": simple(listed, cwd=hostile),
         "read notes": simple([initialize(), call(1, "get_sticky_notes", {}), call(2, "get_sticky_notes", {"x": 1}),
@@ -409,8 +425,8 @@ def two_servers(exe):
         return sorted(str("isError" in r[0]) for r in results) + texts
 
 
-def compare(name, start, new, old, show=True):
-    new_lines, old_lines = ([normalize(line) for line in start(exe)] for exe in (new, old))
+def compare(name, new_lines, old_lines):
+    new_lines, old_lines = ([normalize(line) for line in lines] for lines in (new_lines, old_lines))
     if new_lines == old_lines:
         print(f"same       {name} ({len(new_lines)} lines)")
         return 0
@@ -431,8 +447,10 @@ def main():
         for name, settings in start_failures().items():
             scenarios[name] = lambda exe, s=settings: [
                 "starts" if Server(exe, settings=s).process.wait(30) == 0 else "fails to start"]
-        for name, start in scenarios.items():
-            different += compare(name, start, new, old)
+        with ThreadPoolExecutor(6) as pool:
+            started = [(name, pool.submit(start, new), pool.submit(start, old)) for name, start in scenarios.items()]
+            for name, new_lines, old_lines in started:
+                different += compare(name, new_lines.result(), old_lines.result())
     if "--writes" in sys.argv:
         if os.environ.get("GITHUB_ACTIONS") != "true":
             sys.exit("The write path closes the real Sticky Notes app. Run --writes only in CI.")
@@ -444,11 +462,11 @@ def main():
             "the app doesn't open again": app_never_opens,
             "four servers take turns": two_servers})
         for name, start in scenarios.items():
-            different += compare(name, start, new, old)
+            different += compare(name, start(new), start(old))
     print(f"{different} scenario(s) differ")
     sys.exit(1 if different else 0)
 
 
 if __name__ == "__main__":
-    sys.stdout.reconfigure(encoding="utf-8")
+    sys.stdout.reconfigure(encoding="utf-8", line_buffering=True)
     main()

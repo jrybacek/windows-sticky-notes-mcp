@@ -30,9 +30,9 @@ internal sealed class StickyNotesTools(INoteService noteService)
           "annotations": { "openWorldHint": false, "readOnlyHint": true }
         }
         """,
-        async (s, _, c) => JsonSerializer.SerializeToNode(
+        async (s, _, c) => JsonSerializer.Serialize(
             await s.GetRequiredService<StickyNotesTools>().GetStickyNotes(c),
-            ViewModelJsonContext.Default.IReadOnlyListNoteViewModel)!);
+            ViewModelJsonContext.Default.IReadOnlyListNoteViewModel));
 
     public async Task<IReadOnlyList<NoteViewModel>> GetStickyNotes(CancellationToken cancellationToken)
     {

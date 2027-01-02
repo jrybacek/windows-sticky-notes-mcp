@@ -52,7 +52,7 @@ public class McpServerTests
 
         Assert.Equal(new[] { (id, "old", "new"), (id, null, "more") }, _noteService.UpdatedList);
         Assert.Equal(id.ToString(), answer["result"]!["structuredContent"]!["id"]!.GetValue<string>());
-        Assert.Equal(answer["result"]!["structuredContent"]!.ToJsonString(), GetText(answer));
+        Assert.Equal($$"""{"text":"new","updatedAt":"1970-01-01T00:00:00+00:00","id":"{{id}}"}""", GetText(answer));
     }
 
     [Fact]

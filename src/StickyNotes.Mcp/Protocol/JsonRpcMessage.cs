@@ -17,10 +17,17 @@ internal sealed record JsonRpcMessage(JsonNode? Id, string? Method, JsonElement?
         }
 
         var id = message.GetMember("id");
+        var method = message.GetMember("method").GetText();
         var parameters = message.GetMember("params");
+
+        if (method is null && message.GetMember("error") is null && message.GetMember("result") is null)
+        {
+            throw new JsonException("The message is neither a request nor a response.");
+        }
+
         return new JsonRpcMessage(
             id is null ? null : ReadId(id.Value),
-            message.GetMember("method").GetText(),
+            method,
             parameters is { ValueKind: JsonValueKind.Null } ? null : parameters);
     }
 

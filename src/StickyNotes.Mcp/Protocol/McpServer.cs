@@ -179,7 +179,7 @@ internal sealed class McpServer(
         return request.Method switch
         {
             McpMethod.Discover => Discover(),
-            McpMethod.ListTools => ListTools(usesMetadata),
+            McpMethod.ListTools => ListTools(request, usesMetadata),
             McpMethod.Ping => new JsonObject(),
             McpMethod.SetLogLevel => SetLogLevel(request),
             _ => throw new ProtocolException(
@@ -233,9 +233,10 @@ internal sealed class McpServer(
         };
     }
 
-    private JsonObject ListTools(bool usesMetadata)
+    private JsonObject ListTools(JsonRpcMessage request, bool usesMetadata)
     {
-        var definitionList = _toolList.Select(t => (JsonNode?)t.CreateDefinition(usesMetadata)).ToArray();
+        var isFirstPage = request.Params.GetMember("cursor").GetText() is null;
+        var definitionList = _toolList.Where(_ => isFirstPage).Select(t => (JsonNode?)t.CreateDefinition(usesMetadata)).ToArray();
         var result = new JsonObject { ["tools"] = new JsonArray(definitionList) };
 
         if (usesMetadata)
