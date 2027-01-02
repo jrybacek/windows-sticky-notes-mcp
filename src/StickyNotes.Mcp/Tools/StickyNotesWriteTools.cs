@@ -1,33 +1,108 @@
-using AutoMapper;
-using ModelContextProtocol.Server;
+using Microsoft.Extensions.DependencyInjection;
 using StickyNotes.Application.Interfaces;
+using StickyNotes.Mcp.Mapper;
+using StickyNotes.Mcp.Protocol;
 using StickyNotes.Mcp.ViewModels;
-using System.ComponentModel;
+using System.Text.Json;
 
 namespace StickyNotes.Mcp.Tools;
 
-[McpServerToolType]
-public sealed class StickyNotesWriteTools(INoteService noteService, IMapper mapper)
+internal sealed class StickyNotesWriteTools(INoteService noteService)
 {
-    private const string IdDescription = "The note's id from get_sticky_notes.";
+    public static readonly McpTool CreateStickyNoteTool = new(
+        """
+        {
+          "name": "create_sticky_note",
+          "description": "Creates a yellow note in the user's Windows Sticky Notes and returns it. Sticky Notes closes and reopens for a second or two.",
+          "inputSchema": {
+            "type": "object",
+            "properties": {
+              "text": { "description": "The note's plain text.", "type": "string" }
+            },
+            "required": ["text"]
+          },
+          "outputSchema": {
+            "type": "object",
+            "properties": {
+              "text": { "type": ["string", "null"] },
+              "updatedAt": { "type": ["string", "null"], "format": "date-time" },
+              "id": { "type": "string", "format": "uuid" }
+            },
+            "required": ["text", "updatedAt", "id"]
+          },
+          "annotations": { "destructiveHint": false, "openWorldHint": false }
+        }
+        """,
+        async (s, a, c) => ToJson(
+            await s.GetRequiredService<StickyNotesWriteTools>().CreateStickyNote(a.GetText("text"), c)));
 
-    [McpServerTool(Name = "create_sticky_note", Destructive = false, OpenWorld = false, UseStructuredContent = true)]
-    [Description(
-        "Creates a yellow note in the user's Windows Sticky Notes and returns it. Sticky Notes closes and reopens for a second or two.")]
-    public async Task<NoteViewModel> CreateStickyNote(
-        [Description("The note's plain text.")]
-        string text,
-        CancellationToken cancellationToken)
+    public static readonly McpTool DeleteStickyNoteTool = new(
+        """
+        {
+          "name": "delete_sticky_note",
+          "description": "Deletes one of the user's Windows Sticky Notes, with its pictures, on every device. Fails without deleting if the note changed since it was read. Sticky Notes closes and reopens for a second or two.",
+          "inputSchema": {
+            "type": "object",
+            "properties": {
+              "id": { "description": "The note's id from get_sticky_notes.", "type": "string", "format": "uuid" },
+              "updatedAt": {
+                "description": "The note's updatedAt from get_sticky_notes, exactly as it was returned.",
+                "type": "string",
+                "format": "date-time"
+              }
+            },
+            "required": ["id", "updatedAt"]
+          },
+          "annotations": { "destructiveHint": true, "openWorldHint": false }
+        }
+        """,
+        async (s, a, c) => await s.GetRequiredService<StickyNotesWriteTools>()
+            .DeleteStickyNote(a.GetGuid("id"), a.GetTime("updatedAt"), c));
+
+    public static readonly McpTool EditStickyNoteTool = new(
+        """
+        {
+          "name": "edit_sticky_note",
+          "description": "Changes or adds text in one of the user's Windows Sticky Notes and returns the note. The rest of the note keeps its formatting, pictures and color. Sticky Notes closes and reopens for a second or two.",
+          "inputSchema": {
+            "type": "object",
+            "properties": {
+              "id": { "description": "The note's id from get_sticky_notes.", "type": "string", "format": "uuid" },
+              "newText": {
+                "description": "The replacement for oldText, or the lines to add. Plain text.",
+                "type": "string"
+              },
+              "oldText": {
+                "description": "The text to replace, exactly as get_sticky_notes returned it. It must be part of one line and appear only once in the note. Leave it out to add newText at the end of the note.",
+                "type": ["string", "null"],
+                "default": null
+              }
+            },
+            "required": ["id", "newText"]
+          },
+          "outputSchema": {
+            "type": "object",
+            "properties": {
+              "text": { "type": ["string", "null"] },
+              "updatedAt": { "type": ["string", "null"], "format": "date-time" },
+              "id": { "type": "string", "format": "uuid" }
+            },
+            "required": ["text", "updatedAt", "id"]
+          },
+          "annotations": { "destructiveHint": true, "openWorldHint": false }
+        }
+        """,
+        async (s, a, c) => ToJson(
+            await s.GetRequiredService<StickyNotesWriteTools>()
+                .EditStickyNote(a.GetGuid("id"), a.GetText("newText"), a.GetOptionalText("oldText"), c)));
+
+    public async Task<NoteViewModel> CreateStickyNote(string text, CancellationToken cancellationToken)
     {
-        return mapper.Map<NoteViewModel>(await noteService.Create(text, cancellationToken));
+        return (await noteService.Create(text, cancellationToken)).ToViewModel();
     }
 
-    [McpServerTool(Name = "delete_sticky_note", Destructive = true, OpenWorld = false)]
-    [Description(
-        "Deletes one of the user's Windows Sticky Notes, with its pictures, on every device. Fails without deleting if the note changed since it was read. Sticky Notes closes and reopens for a second or two.")]
     public async Task<string> DeleteStickyNote(
-        [Description(IdDescription)] Guid id,
-        [Description("The note's updatedAt from get_sticky_notes, exactly as it was returned.")]
+        Guid id,
         DateTimeOffset updatedAt,
         CancellationToken cancellationToken)
     {
@@ -35,18 +110,17 @@ public sealed class StickyNotesWriteTools(INoteService noteService, IMapper mapp
         return "Deleted.";
     }
 
-    [McpServerTool(Name = "edit_sticky_note", Destructive = true, OpenWorld = false, UseStructuredContent = true)]
-    [Description(
-        "Changes or adds text in one of the user's Windows Sticky Notes and returns the note. The rest of the note keeps its formatting, pictures and color. Sticky Notes closes and reopens for a second or two.")]
     public async Task<NoteViewModel> EditStickyNote(
-        [Description(IdDescription)] Guid id,
-        [Description("The replacement for oldText, or the lines to add. Plain text.")]
+        Guid id,
         string newText,
-        [Description(
-            "The text to replace, exactly as get_sticky_notes returned it. It must be part of one line and appear only once in the note. Leave it out to add newText at the end of the note.")]
-        string? oldText = null,
-        CancellationToken cancellationToken = default)
+        string? oldText,
+        CancellationToken cancellationToken)
     {
-        return mapper.Map<NoteViewModel>(await noteService.Update(id, oldText, newText, cancellationToken));
+        return (await noteService.Update(id, oldText, newText, cancellationToken)).ToViewModel();
+    }
+
+    private static string ToJson(NoteViewModel note)
+    {
+        return JsonSerializer.Serialize(note, ViewModelJsonContext.Default.NoteViewModel);
     }
 }

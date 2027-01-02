@@ -1,9 +1,7 @@
 using StickyNotes.Core.Entities.Base;
-using System.ComponentModel.DataAnnotations.Schema;
 
 namespace StickyNotes.Core.Entities;
 
-[Table("Media")]
 public sealed class Media : BaseEntity
 {
     public string? LocalFileRelativePath { get; set; }

@@ -1,0 +1,114 @@
+name: Small exe (opus)
+
+on:
+  push:
+    branches: [users/jrybacek/small-exe-opus]
+
+permissions:
+  contents: read
+
+jobs:
+  test:
+    runs-on: windows-latest
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/setup-dotnet@v6
+      - run: dotnet test StickyNotes.slnx -c Release
+
+  publish:
+    runs-on: windows-latest
+    strategy:
+      fail-fast: false
+      matrix:
+        rid: [win-x64, win-arm64]
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/setup-dotnet@v6
+      - name: Publish the native exe
+        run: dotnet publish src/StickyNotes.Mcp/StickyNotes.Mcp.csproj -c Release -r ${{ matrix.rid }} -o out
+      - name: Print the size, and fail at 5 MiB
+        shell: pwsh
+        run: |
+          Get-ChildItem out | Format-Table Name, Length
+          $size = (Get-Item out/StickyNotesMcp.exe).Length
+          "${{ matrix.rid }}: $size bytes, limit 5242880"
+          if ($size -ge 5MB) { throw 'The exe is 5 MiB or more.' }
+      - name: List the DLLs it needs
+        if: always()
+        shell: pwsh
+        run: |
+          $vs = & "${env:ProgramFiles(x86)}/Microsoft Visual Studio/Installer/vswhere.exe" -latest -property installationPath
+          $dumpbin = (Get-ChildItem "$vs/VC/Tools/MSVC/*/bin/Hostx64/x64/dumpbin.exe")[0]
+          & $dumpbin /dependents out/StickyNotesMcp.exe
+      - uses: actions/upload-artifact@v7
+        if: always()
+        with:
+          name: new-${{ matrix.rid }}
+          path: out/StickyNotesMcp.exe
+
+  baseline:
+    runs-on: windows-latest
+    strategy:
+      matrix:
+        rid: [win-x64, win-arm64]
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          ref: 67eecfd36b2c60073cc8381f6d84fe9df9837552
+      - uses: actions/setup-dotnet@v6
+      - run: dotnet publish src/StickyNotes.Mcp/StickyNotes.Mcp.csproj -c Release -r ${{ matrix.rid }} -o out
+      - run: dotnet publish src/StickyNotes.Mcp/StickyNotes.Mcp.csproj -c Release -r ${{ matrix.rid }} --self-contained false -p:PublishSingleFile=false -p:SelfContained=false -p:IncludeNativeLibrariesForSelfExtract=false -p:EnableCompressionInSingleFile=false -o needs-dotnet
+      - uses: actions/upload-artifact@v7
+        with:
+          name: old-${{ matrix.rid }}
+          path: |
+            out/StickyNotesMcp.exe
+            needs-dotnet
+
+  compare:
+    needs: [publish, baseline]
+    if: always()
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - { rid: win-x64, runner: windows-latest }
+          - { rid: win-arm64, runner: windows-11-arm }
+    runs-on: ${{ matrix.runner }}
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/download-artifact@v8
+        with:
+          name: new-${{ matrix.rid }}
+          path: new
+      - uses: actions/download-artifact@v8
+        with:
+          name: old-${{ matrix.rid }}
+          path: old
+      - name: Take .NET away, and prove it's gone
+        shell: pwsh
+        run: |
+          foreach ($folder in "$env:ProgramFiles\dotnet", "${env:ProgramFiles(x86)}\dotnet", "$env:USERPROFILE\.dotnet", "$env:LOCALAPPDATA\Microsoft\dotnet") {
+            if (Test-Path $folder) { Rename-Item $folder 'dotnet-hidden' -ErrorAction Stop; "Hid $folder" }
+          }
+          if (Get-Command dotnet -ErrorAction SilentlyContinue) { throw 'dotnet is still on PATH' }
+          '' | & old/needs-dotnet/StickyNotesMcp.exe 2> control.txt
+          $code = $LASTEXITCODE
+          Get-Content control.txt | Select-Object -First 3
+          if ($code -eq 0) { throw 'The control build, which needs .NET, started, so .NET is still here.' }
+          "The control build can't start: exit code $code"
+          exit 0
+      - name: List the modules the running exe loads
+        shell: pwsh
+        run: |
+          $start = [Diagnostics.ProcessStartInfo]::new((Resolve-Path new/StickyNotesMcp.exe).Path)
+          $start.RedirectStandardInput = $true; $start.RedirectStandardOutput = $true; $start.RedirectStandardError = $true
+          $process = [Diagnostics.Process]::Start($start)
+          $process.StandardInput.WriteLine('{"jsonrpc":"2.0","id":1,"method":"tools/call","params":{"name":"get_sticky_notes"}}')
+          $process.StandardOutput.ReadLine()
+          $modules = $process.Modules.FileName
+          $process.Kill()
+          $modules
+          if ($modules -match 'coreclr|clrjit|hostfxr|hostpolicy|System\.Private|mscor') { throw 'It loaded .NET.' }
+      - name: Compare with the exe it replaces
+        run: python test/exe/compare.py new/StickyNotesMcp.exe old/out/StickyNotesMcp.exe --writes

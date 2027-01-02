@@ -1,4 +1,5 @@
 using Microsoft.EntityFrameworkCore;
+using SQLitePCL;
 using StickyNotes.Core.Entities;
 using System.ComponentModel.DataAnnotations.Schema;
 
@@ -6,6 +7,11 @@ namespace StickyNotes.Infrastructure.Tests;
 
 internal sealed class NoteDatabase : IDisposable
 {
+    static NoteDatabase()
+    {
+        raw.SetProvider(new SQLite3Provider_winsqlite3());
+    }
+
     public string Directory { get; } = System.IO.Directory.CreateTempSubdirectory("sticky_test_").FullName;
 
     public string FileName { get; } = $"{Guid.NewGuid():N}.sqlite";
@@ -23,6 +29,12 @@ internal sealed class NoteDatabase : IDisposable
         context.NoteRows.AddRange(rowList);
         context.SaveChanges();
         return database;
+    }
+
+    public void Execute(FormattableString sql)
+    {
+        using var context = Open();
+        context.Database.ExecuteSql(sql);
     }
 
     public NoteRowContext Open()
@@ -48,6 +60,13 @@ internal sealed class NoteDatabase : IDisposable
         protected override void OnConfiguring(DbContextOptionsBuilder optionsBuilder)
         {
             optionsBuilder.UseSqlite($"Data Source={databaseFilePath};Pooling=False");
+        }
+
+        protected override void OnModelCreating(ModelBuilder modelBuilder)
+        {
+            modelBuilder.Entity<Media>().ToTable("Media");
+            modelBuilder.Entity<SyncState>().ToTable("SyncState");
+            modelBuilder.Entity<User>().ToTable("User");
         }
     }
 }

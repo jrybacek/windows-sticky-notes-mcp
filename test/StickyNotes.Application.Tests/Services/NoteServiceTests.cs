@@ -1,4 +1,3 @@
-using AutoMapper;
 using StickyNotes.Application.Services;
 using StickyNotes.Core.Entities;
 using StickyNotes.Core.Repositories;
@@ -9,8 +8,6 @@ public class NoteServiceTests
 {
     private static readonly DateTimeOffset Newer = new(2024, 6, 1, 0, 0, 0, TimeSpan.Zero);
     private static readonly DateTimeOffset Older = new(2024, 1, 1, 0, 0, 0, TimeSpan.Zero);
-
-    private readonly MapperConfiguration _mapperConfiguration = new(c => c.AddMaps(typeof(NoteService).Assembly));
 
     [Theory]
     [InlineData("")]
@@ -68,12 +65,6 @@ public class NoteServiceTests
         Assert.Equal(new[] { "newer", "older", "no time" }, noteList.Select(n => n.Text));
     }
 
-    [Fact]
-    public void Mappings_AreComplete()
-    {
-        _mapperConfiguration.AssertConfigurationIsValid();
-    }
-
     private static Note CreateNote(string text, DateTimeOffset? updatedAt)
     {
         var note = Note.Create(text);
@@ -81,9 +72,9 @@ public class NoteServiceTests
         return note;
     }
 
-    private NoteService CreateService(params Note[] noteList)
+    private static NoteService CreateService(params Note[] noteList)
     {
-        return new NoteService(new FakeNoteRepository(noteList), _mapperConfiguration.CreateMapper());
+        return new NoteService(new FakeNoteRepository(noteList));
     }
 
     private sealed class FakeNoteRepository(IReadOnlyList<Note> noteList) : INoteRepository

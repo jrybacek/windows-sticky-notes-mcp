@@ -1,11 +1,11 @@
-using AutoMapper;
 using StickyNotes.Application.Interfaces;
+using StickyNotes.Application.Mapper;
 using StickyNotes.Application.Models;
 using StickyNotes.Core.Repositories;
 
 namespace StickyNotes.Application.Services;
 
-public sealed class NoteService(INoteRepository noteRepository, IMapper mapper) : INoteService
+public sealed class NoteService(INoteRepository noteRepository) : INoteService
 {
     public async Task<NoteModel> Create(string text, CancellationToken cancellationToken)
     {
@@ -14,7 +14,7 @@ public sealed class NoteService(INoteRepository noteRepository, IMapper mapper) 
             throw new NoteOperationException("A new note needs text.");
         }
 
-        return mapper.Map<NoteModel>(await noteRepository.CreateNoteAsync(text, cancellationToken));
+        return (await noteRepository.CreateNoteAsync(text, cancellationToken)).ToModel();
     }
 
     public Task Delete(Guid id, DateTimeOffset updatedAt, CancellationToken cancellationToken)
@@ -25,11 +25,11 @@ public sealed class NoteService(INoteRepository noteRepository, IMapper mapper) 
     public async Task<IReadOnlyList<NoteModel>> GetNoteList(CancellationToken cancellationToken)
     {
         var noteList = await noteRepository.GetNoteListAsync(cancellationToken);
-        var sortedNoteList = noteList
+        return noteList
             .Where(n => !string.IsNullOrWhiteSpace(n.Text))
             .OrderByDescending(n => n.UpdatedAt)
+            .Select(n => n.ToModel())
             .ToList();
-        return mapper.Map<List<NoteModel>>(sortedNoteList);
     }
 
     public async Task<NoteModel> Update(
@@ -38,7 +38,6 @@ public sealed class NoteService(INoteRepository noteRepository, IMapper mapper) 
         string newText,
         CancellationToken cancellationToken)
     {
-        return mapper.Map<NoteModel>(
-            await noteRepository.UpdateNoteAsync(id, oldText, newText, cancellationToken));
+        return (await noteRepository.UpdateNoteAsync(id, oldText, newText, cancellationToken)).ToModel();
     }
 }
