@@ -44,7 +44,15 @@ jobs:
           -p:Version=${{ steps.version.outputs.version }}
           -o publish
 
-      # The exe carries its own .NET runtime, so the release notes record which one. That
+      # Anthropic's plugin directory rejects files of 5 MiB or more.
+      - name: Check the size
+        shell: pwsh
+        run: |
+          $size = (Get-Item publish/StickyNotesMcp.exe).Length
+          Write-Host "StickyNotesMcp.exe is $size bytes"
+          if ($size -ge 5MB) { throw 'StickyNotesMcp.exe is 5 MiB or more' }
+
+      # The exe has .NET's runtime compiled in, so the release notes record which one. That
       # is how a later runtime advisory gets matched to a published release.
       - name: Record bundled runtime
         id: runtime
@@ -71,9 +79,8 @@ jobs:
           [IO.Compression.ZipFile]::CreateFromDirectory("$PWD/bundle", $asset)
           [IO.Compression.ZipFile]::ExtractToDirectory($asset, "$PWD/unpacked")
 
-      # Only the actual published single-file exe proves reflection-based tool discovery,
-      # EF Core, and the self-extracting native SQLite library all still work together -
-      # none of that is exercised by `dotnet build` or `dotnet test`.
+      # Only the published native exe proves that nothing it needs was trimmed away -
+      # `dotnet build` and `dotnet test` don't run native code.
       # It runs the copy in the bundle, which is the same file, to test the bundle too.
       - name: Smoke test (win-x64 only)
         if: matrix.rid == 'win-x64'

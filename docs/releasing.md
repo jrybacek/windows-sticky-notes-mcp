@@ -1,6 +1,6 @@
 # Releasing
 
-Maintainer runbook for cutting a new StickyNotesMcp release. This publishes self-contained `win-x64` and `win-arm64` builds, each as an exe and as a Claude Desktop extension (`.mcpb`), and attaches them to a GitHub Release.
+Maintainer runbook for cutting a new StickyNotesMcp release. This publishes native `win-x64` and `win-arm64` builds, each as an exe and as a Claude Desktop extension (`.mcpb`), and attaches them to a GitHub Release.
 
 The maintainer's release agent normally does this. It checks every week and releases when the last release is about a month old and there is something new to ship, or sooner when a high or critical advisory affects the published version. It merges only Dependabot version bumps that pass CI and an AI review. Every other PR waits for the maintainer. Use the steps below to release by hand.
 
@@ -28,9 +28,9 @@ The tag is the version. No project file needs a bump first. Follow [SemVer](http
 
 4. **Watch the workflow** in the Actions tab. It:
    - builds and tests once,
-   - publishes self-contained single-file exes for `win-x64` and `win-arm64`,
+   - publishes native single-file exes for `win-x64` and `win-arm64`,
    - packs each exe with the files in [`mcpb/`](../mcpb) into a `.mcpb` bundle that has the tag's version,
-   - runs a smoke test against the exe in the `win-x64` bundle (starts it, sends an MCP `initialize` request over stdio, confirms a response with `serverInfo` comes back) — this is what actually proves the published single-file exe works, not just that it compiles,
+   - runs a smoke test against the exe in the `win-x64` bundle (starts it, sends an MCP `initialize` request over stdio, confirms a response with `serverInfo` comes back) — this is what actually proves the native exe works, not just that it compiles,
    - hashes each asset (SHA-256),
    - creates a GitHub Release titled with the tag and the date, such as `v1.1.0 (January 5, 2027)`, with all eight files attached and notes that name the bundled .NET runtime.
 
@@ -55,4 +55,4 @@ The tag is the version. No project file needs a bump first. Follow [SemVer](http
 - Release assets are **not code-signed**. Windows SmartScreen will warn on first run for anyone who downloads them; there's no way around that without a paid code-signing certificate, which is out of scope for now. The README documents the `Unblock-File` + SHA-256 verification workaround.
 - If the smoke test fails, the release job is skipped entirely (it depends on `build` succeeding) — no partial/broken release gets published.
 - Never move or reuse a tag. The workflow won't replace a published release, so fix a bad one with a new patch version.
-- The exes include their own .NET runtime. When Microsoft patches the runtime, users only get the fix through a new release, even if nothing in this repo changed.
+- The exes have the parts of .NET they use compiled in. SQLite comes from Windows. When Microsoft patches the runtime, users only get the fix through a new release, even if nothing in this repo changed.

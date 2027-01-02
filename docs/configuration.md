@@ -37,7 +37,7 @@ An environment variable wins over the file.
 
 ## Customizing the schema (if your version differs)
 
-The schema has changed across Sticky Notes versions. The table and column names are verified against 6.x and come from [`src/StickyNotes.Core/Entities/Note.cs`](../src/StickyNotes.Core/Entities/Note.cs) and its base classes: `[Table("Note")]` names the table, and each property has its column's name. Writing also uses the `Media`, `SyncState` and `User` tables, which have their own classes in the same folder. If your install differs, change `[Table]` or add a `[Column("...")]` attribute, and rebuild — this requires building from source; see [CONTRIBUTING.md](../CONTRIBUTING.md).
+The schema has changed across Sticky Notes versions. The table and column names are verified against 6.x and are all in the SQL in [`src/StickyNotes.Infrastructure/Data/StickyNotesDatabase.cs`](../src/StickyNotes.Infrastructure/Data/StickyNotesDatabase.cs). Writing also uses the `Media`, `SyncState` and `User` tables. If your install differs, change the names there and rebuild — this requires building from source; see [CONTRIBUTING.md](../CONTRIBUTING.md).
 
 ## Inspecting your own schema
 
