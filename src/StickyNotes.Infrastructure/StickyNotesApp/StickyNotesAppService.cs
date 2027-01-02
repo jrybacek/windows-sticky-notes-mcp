@@ -8,7 +8,7 @@ using System.Diagnostics;
 
 namespace StickyNotes.Infrastructure.StickyNotesApp;
 
-internal sealed class StickyNotesAppService(
+public sealed class StickyNotesAppService(
     IOptions<StickyNotesOptions> options,
     ILogger<StickyNotesAppService> logger) : IStickyNotesAppService
 {

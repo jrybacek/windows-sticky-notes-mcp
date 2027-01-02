@@ -1,0 +1,43 @@
+name: Native Sticky Notes prototype (astra)
+
+on:
+  push:
+    branches: [users/jrybacek/small-exe-astra]
+
+permissions:
+  contents: read
+
+jobs:
+  native:
+    strategy:
+      fail-fast: false
+      matrix:
+        rid: [win-x64, win-arm64]
+    runs-on: windows-latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/setup-dotnet@v6
+      - name: Run tests
+        if: matrix.rid == 'win-x64'
+        run: dotnet test StickyNotes.slnx -c Release
+      - name: Publish
+        run: |
+          dotnet publish src/StickyNotes.Mcp -c Release -r ${{ matrix.rid }} -o publish
+          if ($LASTEXITCODE) { exit $LASTEXITCODE }
+          New-Item -ItemType Directory standalone
+          Copy-Item publish/StickyNotesMcp.exe standalone/
+          Write-Host "Size ${{ matrix.rid }} $((Get-Item standalone/StickyNotesMcp.exe).Length) bytes"
+      - uses: actions/upload-artifact@v7
+        with:
+          name: StickyNotesMcp-${{ matrix.rid }}
+          path: standalone/StickyNotesMcp.exe
+          if-no-files-found: error
+      - name: Check handshake and tool registration
+        if: matrix.rid == 'win-x64'
+        run: |
+          $reply = '{"jsonrpc":"2.0","id":1,"method":"tools/list"}' | ./standalone/StickyNotesMcp.exe | ConvertFrom-Json
+          if ($reply.result.tools.Count -ne 1) { throw "Expected a read-only server" }
+      - name: Enforce the file limit
+        run: |
+          if ((Get-Item standalone/StickyNotesMcp.exe).Length -ge 5242880) { throw 'Exe too large' }

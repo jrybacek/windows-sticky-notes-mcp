@@ -1,4 +1,4 @@
-using Microsoft.EntityFrameworkCore;
+using Microsoft.Data.Sqlite;
 using Microsoft.Extensions.Logging;
 using Microsoft.Extensions.Options;
 using StickyNotes.Core.Entities;
@@ -34,11 +34,10 @@ public sealed class NoteRepository(
         note.UpdatedAt = note.CreatedAt;
 
         await ChangeAsync(
-            async c =>
+            c =>
             {
-                note.ParentId = (await c.Users.AsNoTracking().FirstOrDefaultAsync(CancellationToken.None))?.Id;
-                c.Notes.Add(note);
-                await QueueUploadAsync(c, "create", note);
+                note.ParentId = c.ReadUserId();
+                return PrepareChange(c, "create", note, () => c.Insert(note));
             },
             cancellationToken);
         return ToPlainTextNote(note);
@@ -47,9 +46,9 @@ public sealed class NoteRepository(
     public async Task DeleteNoteAsync(Guid id, DateTimeOffset updatedAt, CancellationToken cancellationToken)
     {
         await ChangeAsync(
-            async c =>
+            c =>
             {
-                var note = await GetNoteAsync(c, id);
+                var note = GetNote(c, id);
 
                 if (note.UpdatedAt?.UtcTicks != updatedAt.UtcTicks)
                 {
@@ -57,21 +56,16 @@ public sealed class NoteRepository(
                         "The note changed after it was read, so it wasn't deleted. Read the notes again.");
                 }
 
-                c.Media.RemoveRange(await c.Media.Where(m => m.ParentId == id).ToListAsync(CancellationToken.None));
-                c.Notes.Remove(note);
-                await QueueUploadAsync(c, "delete", note);
+                return PrepareChange(c, "delete", note, () => c.Delete(id), c.ReadPictures(id));
             },
             cancellationToken);
     }
 
-    public async Task<IReadOnlyList<Note>> GetNoteListAsync(CancellationToken cancellationToken)
+    public Task<IReadOnlyList<Note>> GetNoteListAsync(CancellationToken cancellationToken)
     {
         using var snapshot = new DatabaseSnapshot(logger);
-        await using var context = StickyNotesDbContext.CreateReadOnly(CopyDatabase(snapshot));
-        var noteList = await context.Notes
-            .AsNoTracking()
-            .Where(n => n.DeletedAt == null && n.Text != null)
-            .ToListAsync(cancellationToken);
+        using var context = new StickyNotesDbContext(CopyDatabase(snapshot), SqliteOpenMode.ReadOnly);
+        var noteList = context.ReadNotes(cancellationToken);
 
         foreach (var note in noteList)
         {
@@ -79,7 +73,7 @@ public sealed class NoteRepository(
         }
 
         logger.LogInformation("Read {Count} active sticky note(s).", noteList.Count);
-        return noteList;
+        return Task.FromResult<IReadOnlyList<Note>>(noteList);
     }
 
     public async Task<Note> UpdateNoteAsync(
@@ -91,26 +85,26 @@ public sealed class NoteRepository(
         Note? updatedNote = null;
 
         await ChangeAsync(
-            async c =>
+            c =>
             {
-                var note = await GetNoteAsync(c, id);
+                var note = GetNote(c, id);
                 note.Text = EditText(note.Text, oldText, newText);
                 note.UpdatedAt = DateTimeOffset.UtcNow;
-                await QueueUploadAsync(c, "update", note);
                 updatedNote = note;
+                return PrepareChange(c, "update", note, () => c.Update(note));
             },
             cancellationToken);
-        return ToPlainTextNote(updatedNote!);
+        return ToPlainTextNote(updatedNote ?? throw new InvalidOperationException());
     }
 
-    private async Task ChangeAsync(Func<StickyNotesDbContext, Task> change, CancellationToken cancellationToken)
+    private async Task ChangeAsync(Func<StickyNotesDbContext, Change> change, CancellationToken cancellationToken)
     {
         try
         {
-            await TryChangeOnCopyAsync(change);
+            TryChangeOnCopy(change);
             await stickyNotesAppService.RunWhileClosedAsync(() => SaveChangeAsync(change), cancellationToken);
         }
-        catch (Exception e) when (e is DbException or DbUpdateException or JsonException)
+        catch (Exception e) when (e is DbException or InvalidDataException or JsonException)
         {
             throw new NoteOperationException(
                 "The Sticky Notes database isn't laid out as expected, so nothing was changed.",
@@ -199,11 +193,9 @@ public sealed class NoteRepository(
         return editedMarkup;
     }
 
-    private static async Task<Note> GetNoteAsync(StickyNotesDbContext context, Guid id)
+    private static Note GetNote(StickyNotesDbContext context, Guid id)
     {
-        var note = await context.Notes.FirstOrDefaultAsync(
-            n => n.Id == id && n.DeletedAt == null,
-            CancellationToken.None);
+        var note = context.FindNote(id);
 
         if (note is null)
         {
@@ -219,13 +211,20 @@ public sealed class NoteRepository(
         return note;
     }
 
-    private static async Task QueueUploadAsync(StickyNotesDbContext context, string type, Note note)
-    {
-        var syncState = await context.SyncStates.FirstOrDefaultAsync(CancellationToken.None);
+    private sealed record Change(Action Save, List<string> Pictures);
 
+    private static Change PrepareChange(
+        StickyNotesDbContext context,
+        string type,
+        Note note,
+        Action saveNote,
+        List<string>? pictures = null)
+    {
+        var syncState = context.ReadSyncState();
+        pictures ??= new List<string>();
         if (string.IsNullOrEmpty(syncState?.DeltaToken))
         {
-            return;
+            return new Change(saveNote, pictures);
         }
 
         var localNoteId = note.Id.ToString();
@@ -246,7 +245,16 @@ public sealed class NoteRepository(
             queue.Add(CreateUpload(type, localNoteId, null));
         }
 
-        syncState.OutboundQueueJson = queue.ToJsonString();
+        var json = queue.ToJsonString();
+        return new Change(() =>
+        {
+            saveNote();
+            if (syncState.OutboundQueueJson != json)
+            {
+                syncState.OutboundQueueJson = json;
+                context.UpdateQueue(syncState);
+            }
+        }, pictures);
     }
 
     private static JsonArray ReadQueue(string? queueJson)
@@ -256,21 +264,17 @@ public sealed class NoteRepository(
             return new JsonArray();
         }
 
-        return JsonSerializer.Deserialize<JsonArray>(queueJson) ?? new JsonArray();
+        return JsonNode.Parse(queueJson)?.AsArray() ?? new JsonArray();
     }
 
-    private async Task SaveChangeAsync(Func<StickyNotesDbContext, Task> change)
+    private Task SaveChangeAsync(Func<StickyNotesDbContext, Change> change)
     {
-        await using var context = StickyNotesDbContext.CreateReadWrite(
-            Path.Combine(_sourceDirectory, _databaseFileName));
-        await using var transaction = await context.Database.BeginTransactionAsync(CancellationToken.None);
-        await change(context);
-        var pictureList = context.ChangeTracker.Entries<Media>()
-            .Where(m => m.State == EntityState.Deleted)
-            .Select(m => Path.Combine(
-                _sourceDirectory,
-                "media",
-                Path.GetFileName(m.Entity.LocalFileRelativePath) ?? string.Empty))
+        using var context = new StickyNotesDbContext(
+            Path.Combine(_sourceDirectory, _databaseFileName), SqliteOpenMode.ReadWrite);
+        context.Begin();
+        var pending = change(context);
+        var pictureList = pending.Pictures
+            .Select(p => Path.Combine(_sourceDirectory, "media", Path.GetFileName(p)))
             .Where(File.Exists)
             .ToList();
         var oldBackupList = Directory.GetDirectories(_sourceDirectory, $"{BackupPrefix}-????-??-??-??????-???");
@@ -281,8 +285,8 @@ public sealed class NoteRepository(
         try
         {
             CopyToBackup(backupDirectory, pictureList);
-            await context.SaveChangesAsync(CancellationToken.None);
-            await transaction.CommitAsync(CancellationToken.None);
+            pending.Save();
+            context.Commit();
         }
         catch
         {
@@ -291,6 +295,7 @@ public sealed class NoteRepository(
         }
 
         DeleteUnneeded(oldBackupList.Concat(pictureList));
+        return Task.CompletedTask;
     }
 
     private static Note ToPlainTextNote(Note note)
@@ -299,11 +304,12 @@ public sealed class NoteRepository(
         return note;
     }
 
-    private async Task TryChangeOnCopyAsync(Func<StickyNotesDbContext, Task> change)
+    private void TryChangeOnCopy(Func<StickyNotesDbContext, Change> change)
     {
         using var snapshot = new DatabaseSnapshot(logger);
-        await using var context = StickyNotesDbContext.CreateReadWrite(CopyDatabase(snapshot));
-        await change(context);
-        await context.SaveChangesAsync(CancellationToken.None);
+        using var context = new StickyNotesDbContext(CopyDatabase(snapshot), SqliteOpenMode.ReadWrite);
+        context.Begin();
+        change(context).Save();
+        context.Commit();
     }
 }

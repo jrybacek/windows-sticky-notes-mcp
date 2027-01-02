@@ -1,0 +1,187 @@
+[
+  {
+    "name": "get_sticky_notes",
+    "description": "Returns the user's current (non-deleted) Windows Sticky Notes as structured JSON (id + text + last-updated timestamp), most-recently-updated first. Read-only.",
+    "inputSchema": {
+      "type": "object",
+      "properties": {}
+    },
+    "outputSchema": {
+      "type": "object",
+      "properties": {
+        "result": {
+          "type": "array",
+          "items": {
+            "type": "object",
+            "properties": {
+              "text": {
+                "type": [
+                  "string",
+                  "null"
+                ]
+              },
+              "updatedAt": {
+                "type": [
+                  "string",
+                  "null"
+                ],
+                "format": "date-time"
+              },
+              "id": {
+                "type": "string",
+                "format": "uuid"
+              }
+            },
+            "required": [
+              "text",
+              "updatedAt",
+              "id"
+            ]
+          }
+        }
+      },
+      "required": [
+        "result"
+      ]
+    },
+    "annotations": {
+      "openWorldHint": false,
+      "readOnlyHint": true
+    }
+  },
+  {
+    "name": "create_sticky_note",
+    "description": "Creates a yellow note in the user's Windows Sticky Notes and returns it. Sticky Notes closes and reopens for a second or two.",
+    "inputSchema": {
+      "type": "object",
+      "properties": {
+        "text": {
+          "description": "The note's plain text.",
+          "type": "string"
+        }
+      },
+      "required": [
+        "text"
+      ]
+    },
+    "outputSchema": {
+      "type": "object",
+      "properties": {
+        "text": {
+          "type": [
+            "string",
+            "null"
+          ]
+        },
+        "updatedAt": {
+          "type": [
+            "string",
+            "null"
+          ],
+          "format": "date-time"
+        },
+        "id": {
+          "type": "string",
+          "format": "uuid"
+        }
+      },
+      "required": [
+        "text",
+        "updatedAt",
+        "id"
+      ]
+    },
+    "annotations": {
+      "destructiveHint": false,
+      "openWorldHint": false
+    }
+  },
+  {
+    "name": "delete_sticky_note",
+    "description": "Deletes one of the user's Windows Sticky Notes, with its pictures, on every device. Fails without deleting if the note changed since it was read. Sticky Notes closes and reopens for a second or two.",
+    "inputSchema": {
+      "type": "object",
+      "properties": {
+        "id": {
+          "description": "The note's id from get_sticky_notes.",
+          "type": "string",
+          "format": "uuid"
+        },
+        "updatedAt": {
+          "description": "The note's updatedAt from get_sticky_notes, exactly as it was returned.",
+          "type": "string",
+          "format": "date-time"
+        }
+      },
+      "required": [
+        "id",
+        "updatedAt"
+      ]
+    },
+    "annotations": {
+      "destructiveHint": true,
+      "openWorldHint": false
+    }
+  },
+  {
+    "name": "edit_sticky_note",
+    "description": "Changes or adds text in one of the user's Windows Sticky Notes and returns the note. The rest of the note keeps its formatting, pictures and color. Sticky Notes closes and reopens for a second or two.",
+    "inputSchema": {
+      "type": "object",
+      "properties": {
+        "id": {
+          "description": "The note's id from get_sticky_notes.",
+          "type": "string",
+          "format": "uuid"
+        },
+        "newText": {
+          "description": "The replacement for oldText, or the lines to add. Plain text.",
+          "type": "string"
+        },
+        "oldText": {
+          "description": "The text to replace, exactly as get_sticky_notes returned it. It must be part of one line and appear only once in the note. Leave it out to add newText at the end of the note.",
+          "type": [
+            "string",
+            "null"
+          ],
+          "default": null
+        }
+      },
+      "required": [
+        "id",
+        "newText"
+      ]
+    },
+    "outputSchema": {
+      "type": "object",
+      "properties": {
+        "text": {
+          "type": [
+            "string",
+            "null"
+          ]
+        },
+        "updatedAt": {
+          "type": [
+            "string",
+            "null"
+          ],
+          "format": "date-time"
+        },
+        "id": {
+          "type": "string",
+          "format": "uuid"
+        }
+      },
+      "required": [
+        "text",
+        "updatedAt",
+        "id"
+      ]
+    },
+    "annotations": {
+      "destructiveHint": true,
+      "openWorldHint": false
+    }
+  }
+]

@@ -1,3 +1,4 @@
+using StickyNotes.Application.Models;
 using StickyNotes.Mcp.ViewModels.Base;
 using System.Text.Json.Serialization;
 
@@ -8,4 +9,10 @@ public sealed record NoteViewModel(
     DateTimeOffset? CreatedAt,
     DateTimeOffset? UpdatedAt,
     [property: JsonIgnore] DateTimeOffset? DeletedAt,
-    string? Text) : TrackedBaseViewModel(Id, CreatedAt, UpdatedAt);
+    string? Text) : TrackedBaseViewModel(Id, CreatedAt, UpdatedAt)
+{
+    public static NoteViewModel FromModel(NoteModel note)
+    {
+        return new NoteViewModel(note.Id, note.CreatedAt, note.UpdatedAt, note.DeletedAt, note.Text);
+    }
+}

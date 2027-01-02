@@ -1,6 +1,7 @@
 <Project Sdk="Microsoft.NET.Sdk">
 
   <ItemGroup>
+    <PackageReference Include="Microsoft.EntityFrameworkCore.Sqlite.Core" Version="10.0.16" />
     <ProjectReference Include="..\..\src\StickyNotes.Infrastructure\StickyNotes.Infrastructure.csproj" />
   </ItemGroup>
 

@@ -6,6 +6,11 @@ namespace StickyNotes.Infrastructure.Tests;
 
 internal sealed class NoteDatabase : IDisposable
 {
+    static NoteDatabase()
+    {
+        SQLitePCL.raw.SetProvider(new SQLitePCL.SQLite3Provider_winsqlite3());
+    }
+
     public string Directory { get; } = System.IO.Directory.CreateTempSubdirectory("sticky_test_").FullName;
 
     public string FileName { get; } = $"{Guid.NewGuid():N}.sqlite";
