@@ -25,10 +25,31 @@ public class McpServerBuilderExtensionsTests
         Assert.Throws<InvalidOperationException>(() => GetToolNames(mode));
     }
 
-    private static string GetToolNames(string? mode)
+    [Theory]
+    [InlineData("true", null, "create_sticky_note, delete_sticky_note, edit_sticky_note, get_sticky_notes")]
+    [InlineData("false", null, "get_sticky_notes")]
+    [InlineData("true", "ReadOnly", "create_sticky_note, delete_sticky_note, edit_sticky_note, get_sticky_notes")]
+    [InlineData("false", "ReadWrite", "get_sticky_notes")]
+    public void WithStickyNotesTools_AllowChanges_WinsOverTheMode(string allowChanges, string? mode, string expected)
+    {
+        Assert.Equal(expected, GetToolNames(mode, allowChanges));
+    }
+
+    [Fact]
+    public void WithStickyNotesTools_UnknownAllowChanges_Throws()
+    {
+        Assert.Throws<InvalidOperationException>(() => GetToolNames(null, "yes"));
+    }
+
+    private static string GetToolNames(string? mode, string? allowChanges = null)
     {
         var configuration = new ConfigurationBuilder()
-            .AddInMemoryCollection(new Dictionary<string, string?> { ["StickyNotes:Mode"] = mode })
+            .AddInMemoryCollection(
+                new Dictionary<string, string?>
+                {
+                    ["StickyNotes:Mode"] = mode,
+                    ["StickyNotes:AllowChanges"] = allowChanges
+                })
             .Build();
         var services = new ServiceCollection();
         services.AddMcpServer().WithStickyNotesTools(configuration);

@@ -1,0 +1,50 @@
+{
+  "manifest_version": "0.3",
+  "name": "windows-sticky-notes-mcp",
+  "display_name": "Windows Sticky Notes",
+  "version": "0.0.0-dev",
+  "description": "Reads the notes in your Windows Sticky Notes app and, if you turn it on, changes them.",
+  "long_description": "**Enabled** means Claude can read the notes in the Microsoft Sticky Notes app on this PC. It doesn't tell you whether Claude can change them too.\n\nTo check or change that, select **Configure** and look at **Let Claude change my notes**:\n\n- **Off:** Claude can only read your notes. This is how it starts.\n- **On:** Claude can also create, edit and delete notes. Sticky Notes closes and reopens for a second or two with each change, because the app reads its database only when it starts.",
+  "author": {
+    "name": "Joe Rybacek",
+    "url": "https://github.com/jrybacek"
+  },
+  "repository": {
+    "type": "git",
+    "url": "https://github.com/jrybacek/windows-sticky-notes-mcp"
+  },
+  "documentation": "https://github.com/jrybacek/windows-sticky-notes-mcp#readme",
+  "support": "https://github.com/jrybacek/windows-sticky-notes-mcp/issues",
+  "icon": "icon.png",
+  "license": "MIT",
+  "keywords": ["sticky notes", "windows", "notes"],
+  "server": {
+    "type": "binary",
+    "entry_point": "server/StickyNotesMcp.exe",
+    "mcp_config": {
+      "command": "${__dirname}/server/StickyNotesMcp.exe",
+      "args": [],
+      "env": {
+        "StickyNotes__AllowChanges": "${user_config.allow_changes}"
+      }
+    }
+  },
+  "tools": [
+    {
+      "name": "get_sticky_notes",
+      "description": "Returns your current notes, most recently updated first."
+    }
+  ],
+  "tools_generated": true,
+  "compatibility": {
+    "platforms": ["win32"]
+  },
+  "user_config": {
+    "allow_changes": {
+      "type": "boolean",
+      "title": "Let Claude change my notes",
+      "description": "Claude can create, edit and delete notes, not only read them. Sticky Notes closes and reopens for a second or two with each change.",
+      "default": false
+    }
+  }
+}

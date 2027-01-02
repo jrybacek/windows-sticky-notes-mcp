@@ -4,6 +4,11 @@ Changes that matter to people who use StickyNotesMcp. The format is based on [Ke
 
 ## [Unreleased]
 
+### Added
+
+- Claude Desktop can install the server as an extension: download the `.mcpb` file from the Releases page and choose it in Claude Desktop's settings. There's no config file to edit, and an on/off switch decides whether Claude can change your notes. It's off by default.
+- `StickyNotes__AllowChanges`, an on/off setting that the extension uses. `StickyNotes__Mode` still works as before.
+
 ### Removed
 
 - The project can no longer be packed as a .NET tool. It was never published to NuGet. Use the exe from the Releases page, or build it yourself.
