@@ -283,7 +283,7 @@ jobs:
           if ($r22.result.structuredContent.text -ne 'Buy oat milk') { throw "Edit replace failed: $($writeRes.Responses[3])" }
           $r23 = $writeRes.Responses[4] | ConvertFrom-Json
           if ($r23.result.structuredContent.text -ne "Buy oat milk`neggs") { throw "Edit append failed: $($writeRes.Responses[4])" }
-          $updatedAtAfterEdit = $r23.result.structuredContent.updatedAt
+          $updatedAtAfterEdit = [System.Text.Json.JsonDocument]::Parse($writeRes.Responses[4]).RootElement.GetProperty('result').GetProperty('structuredContent').GetProperty('updatedAt').GetString()
 
           # Delete stale fails, delete exact succeeds
           $delRes = Invoke-Mcp -ExePath $exe -StripDotNetEnv -EnvVars $envDb -Lines @(
