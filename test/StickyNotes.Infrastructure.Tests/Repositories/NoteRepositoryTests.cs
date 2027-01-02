@@ -32,6 +32,25 @@ public class NoteRepositoryTests
     }
 
     [Fact]
+    public async Task CreateNoteAsync_SavesEveryDetail()
+    {
+        using var database = NoteDatabase.Create();
+
+        var note = await CreateRepository(database).CreateNoteAsync("Zoë \\ 😀", CancellationToken.None);
+
+        using var context = database.Open();
+        var row = context.NoteRows.Single();
+        Assert.Equal("Zoë \\ 😀", note.Text);
+        Assert.EndsWith(@" Zoë \\ 😀", row.Text, StringComparison.Ordinal);
+        Assert.Equal(note.CreatedAt?.UtcTicks, row.CreatedAt);
+        Assert.Equal(note.UpdatedAt?.UtcTicks, row.UpdatedAt);
+        Assert.Null(row.DeletedAt);
+        Assert.False(row.IsFutureNote);
+        Assert.Null(row.ParentId);
+        Assert.Null(row.RemoteId);
+    }
+
+    [Fact]
     public async Task DeleteNoteAsync_ChangedSinceItWasRead_DeletesNothing()
     {
         var row = new NoteRow("note", NewerTicks);
@@ -195,6 +214,50 @@ public class NoteRepositoryTests
         await CreateRepository(database).UpdateNoteAsync(Guid.Parse(row.Id), "milk", "eggs", CancellationToken.None);
 
         Assert.Equal($$"""[{{waiting}},{"type":"update","localNoteId":"{{row.Id}}"}]""", GetQueue(database));
+    }
+
+    [Fact]
+    public async Task UpdateNoteAsync_BacksUpTheDatabaseAsItWasBefore()
+    {
+        var row = new NoteRow("milk", OlderTicks);
+        using var database = NoteDatabase.Create(row);
+
+        await CreateRepository(database).UpdateNoteAsync(Guid.Parse(row.Id), "milk", "eggs", CancellationToken.None);
+
+        var backup = Assert.Single(Directory.GetDirectories(database.Directory, "mcp-backup-*"));
+        await using var context = new NoteDatabase.NoteRowContext(Path.Combine(backup, database.FileName));
+        Assert.Equal("milk", context.NoteRows.Single().Text);
+    }
+
+    [Fact]
+    public async Task UpdateNoteAsync_MadeByANewerVersion_ChangesNothing()
+    {
+        var row = new NoteRow("milk", OlderTicks) { IsFutureNote = true };
+        using var database = NoteDatabase.Create(row);
+
+        await Assert.ThrowsAsync<NoteOperationException>(() => CreateRepository(database)
+            .UpdateNoteAsync(Guid.Parse(row.Id), "milk", "eggs", CancellationToken.None));
+
+        await using var context = database.Open();
+        Assert.Equal("milk", context.NoteRows.Single().Text);
+        Assert.Empty(Directory.GetDirectories(database.Directory));
+    }
+
+    [Theory]
+    [InlineData("{}")]
+    [InlineData("not json")]
+    public async Task UpdateNoteAsync_UnknownQueueFormat_ChangesNothing(string queueJson)
+    {
+        var row = new NoteRow("milk", OlderTicks);
+        using var database = NoteDatabase.Create(row);
+        SignIn(database, queueJson);
+
+        await Assert.ThrowsAsync<NoteOperationException>(() => CreateRepository(database)
+            .UpdateNoteAsync(Guid.Parse(row.Id), "milk", "eggs", CancellationToken.None));
+
+        await using var context = database.Open();
+        Assert.Equal("milk", context.NoteRows.Single().Text);
+        Assert.Equal(queueJson, GetQueue(database));
     }
 
     private static NoteRepository CreateRepository(NoteDatabase database)

@@ -1,18 +1,18 @@
 using Microsoft.Extensions.Configuration;
 using Microsoft.Extensions.DependencyInjection;
-using ModelContextProtocol.Server;
 using StickyNotes.Mcp.Extensions;
+using StickyNotes.Mcp.Protocol;
 
 namespace StickyNotes.Mcp.Tests.Extensions;
 
-public class McpServerBuilderExtensionsTests
+public class ServiceCollectionExtensionsTests
 {
     [Theory]
     [InlineData(null, "get_sticky_notes")]
     [InlineData("ReadOnly", "get_sticky_notes")]
     [InlineData("ReadWrite", "create_sticky_note, delete_sticky_note, edit_sticky_note, get_sticky_notes")]
     [InlineData("readwrite", "create_sticky_note, delete_sticky_note, edit_sticky_note, get_sticky_notes")]
-    public void WithStickyNotesTools_OffersOnlyTheToolsOfTheMode(string? mode, string expected)
+    public void AddStickyNotesTools_OffersOnlyTheToolsOfTheMode(string? mode, string expected)
     {
         Assert.Equal(expected, GetToolNames(mode));
     }
@@ -20,7 +20,7 @@ public class McpServerBuilderExtensionsTests
     [Theory]
     [InlineData("")]
     [InlineData("Write")]
-    public void WithStickyNotesTools_UnknownMode_Throws(string mode)
+    public void AddStickyNotesTools_UnknownMode_Throws(string mode)
     {
         Assert.Throws<InvalidOperationException>(() => GetToolNames(mode));
     }
@@ -30,13 +30,13 @@ public class McpServerBuilderExtensionsTests
     [InlineData("false", null, "get_sticky_notes")]
     [InlineData("true", "ReadOnly", "create_sticky_note, delete_sticky_note, edit_sticky_note, get_sticky_notes")]
     [InlineData("false", "ReadWrite", "get_sticky_notes")]
-    public void WithStickyNotesTools_AllowChanges_WinsOverTheMode(string allowChanges, string? mode, string expected)
+    public void AddStickyNotesTools_AllowChanges_WinsOverTheMode(string allowChanges, string? mode, string expected)
     {
         Assert.Equal(expected, GetToolNames(mode, allowChanges));
     }
 
     [Fact]
-    public void WithStickyNotesTools_UnknownAllowChanges_Throws()
+    public void AddStickyNotesTools_UnknownAllowChanges_Throws()
     {
         Assert.Throws<InvalidOperationException>(() => GetToolNames(null, "yes"));
     }
@@ -52,9 +52,9 @@ public class McpServerBuilderExtensionsTests
                 })
             .Build();
         var services = new ServiceCollection();
-        services.AddMcpServer().WithStickyNotesTools(configuration);
+        services.AddMcpServer().AddStickyNotesTools(configuration);
         using var provider = services.BuildServiceProvider();
 
-        return string.Join(", ", provider.GetServices<McpServerTool>().Select(t => t.ProtocolTool.Name).Order());
+        return string.Join(", ", provider.GetServices<McpTool>().Select(t => t.Name).Order());
     }
 }

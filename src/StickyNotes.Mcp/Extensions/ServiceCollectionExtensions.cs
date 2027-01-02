@@ -1,25 +1,38 @@
 using Microsoft.Extensions.Configuration;
 using Microsoft.Extensions.DependencyInjection;
 using StickyNotes.Mcp.Constants;
+using StickyNotes.Mcp.Protocol;
 using StickyNotes.Mcp.Tools;
 
 namespace StickyNotes.Mcp.Extensions;
 
-public static class McpServerBuilderExtensions
+internal static class ServiceCollectionExtensions
 {
-    public static IMcpServerBuilder WithStickyNotesTools(this IMcpServerBuilder builder, IConfiguration configuration)
+    public static IServiceCollection AddMcpServer(this IServiceCollection services)
+    {
+        services.AddSingleton<McpServer>();
+        services.AddHostedService<StdioService>();
+        return services;
+    }
+
+    public static IServiceCollection AddStickyNotesTools(this IServiceCollection services, IConfiguration configuration)
     {
         var mode = GetMode(configuration);
-        builder.WithTools<StickyNotesTools>();
+        services.AddScoped<StickyNotesTools>();
+        services.AddSingleton(StickyNotesTools.GetStickyNotesTool);
 
         if (mode.Equals(StickyNotesMode.ReadOnly, StringComparison.OrdinalIgnoreCase))
         {
-            return builder;
+            return services;
         }
 
         if (mode.Equals(StickyNotesMode.ReadWrite, StringComparison.OrdinalIgnoreCase))
         {
-            return builder.WithTools<StickyNotesWriteTools>();
+            services.AddScoped<StickyNotesWriteTools>();
+            services.AddSingleton(StickyNotesWriteTools.CreateStickyNoteTool);
+            services.AddSingleton(StickyNotesWriteTools.DeleteStickyNoteTool);
+            services.AddSingleton(StickyNotesWriteTools.EditStickyNoteTool);
+            return services;
         }
 
         throw new InvalidOperationException(

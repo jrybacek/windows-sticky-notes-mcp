@@ -1,9 +1,7 @@
 using StickyNotes.Core.Entities.Base;
-using System.ComponentModel.DataAnnotations.Schema;
 
 namespace StickyNotes.Core.Entities;
 
-[Table("SyncState")]
 public sealed class SyncState : BaseEntity
 {
     public string? DeltaToken { get; set; }
