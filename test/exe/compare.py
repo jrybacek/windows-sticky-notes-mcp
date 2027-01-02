@@ -429,7 +429,10 @@ def app_never_opens(exe):
 
 
 def interrupted(exe):
-    """Stops the server while it waits for the app to open again, after the change was saved."""
+    """Stops the server while it waits for the app to open again, after the change was saved.
+
+    Leaves out the answer: the exe from before the native build drops it, and the native one sends it.
+    """
     with tempfile.TemporaryDirectory(ignore_cleanup_errors=True) as work:
         stand_in = shutil.copy(r"C:\Windows\System32\PING.EXE", os.path.join(work, "Microsoft.Notes.exe"))
         folder = make_database(os.path.join(work, "notes"))
@@ -439,7 +442,7 @@ def interrupted(exe):
         process.wait(60)
         time.sleep(3)
         begin = time.monotonic()
-        rest = server.interrupt()
+        rest = [line for line in server.interrupt() if line.startswith("exit")]
         return rest + [f"finished before it stopped: {time.monotonic() - begin > 3}"] + dump(folder)
 
 
