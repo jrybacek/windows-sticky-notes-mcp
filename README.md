@@ -101,8 +101,8 @@ Equivalent manual edit to `%USERPROFILE%\.claude.json`, under the top-level `mcp
 #### Claude Desktop
 
 1. Download `StickyNotesMcp-win-x64.mcpb` (or `StickyNotesMcp-win-arm64.mcpb` for ARM64 Windows devices) from the [Releases page](https://github.com/jrybacek/windows-sticky-notes-mcp/releases). It includes the server, so you don't need the exe.
-2. In Claude Desktop, open **Settings → Extensions → Advanced settings → Install Extension…** and choose the file. Claude Desktop warns that Anthropic hasn't verified the extension. You can compare the file with its `.sha256` file first.
-3. Leave **Let Claude change my notes** off to only read your notes. See [what turning it on does](#let-your-assistant-change-your-notes). The extension page says **Enabled** either way, so select **Configure** there to check.
+2. Drag the file into the Claude Desktop window, or double-click it. Claude Desktop warns that Anthropic hasn't verified the extension. You can compare the file with its `.sha256` file first.
+3. Leave **Let Claude change my notes** off to only read your notes. See [what turning it on does](#let-your-assistant-change-your-notes). To check it later, open the extension in **Settings → Plugins**. The switch is below **Enabled**.
 4. Make sure the extension is turned on, then ask *"What's on my sticky notes?"*
 
 If you added the server to the config file before, remove that entry, or Claude Desktop runs it twice.
@@ -180,7 +180,7 @@ By default your assistant can only read your notes. `ReadWrite` mode lets it cre
 >
 > **Why:** the app keeps your notes in memory and reads its database only when it starts. If a note changed in the database while the app was open, the app wouldn't show it, and would overwrite it the next time it saves. **Sync now** doesn't make it read the database again, and it doesn't show most changes made through Microsoft Graph.
 
-**With the Claude Desktop extension**, open it in **Settings → Extensions** and turn on **Let Claude change my notes**.
+**With the Claude Desktop extension**, open it in **Settings → Plugins**, turn on **Let Claude change my notes** and save.
 
 **With any other setup**, set `StickyNotes__Mode` to `ReadWrite` in your client's config, and restart the client.
 
