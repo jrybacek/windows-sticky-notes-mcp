@@ -92,10 +92,11 @@ jobs:
             if (Test-Path $folder) { Rename-Item $folder 'dotnet-hidden' -ErrorAction Stop; "Hid $folder" }
           }
           if (Get-Command dotnet -ErrorAction SilentlyContinue) { throw 'dotnet is still on PATH' }
-          $control = Start-Process old/needs-dotnet/StickyNotesMcp.exe -Wait -PassThru -NoNewWindow -RedirectStandardError control.txt -RedirectStandardInput NUL
+          '' | & old/needs-dotnet/StickyNotesMcp.exe 2> control.txt
+          $code = $LASTEXITCODE
           Get-Content control.txt | Select-Object -First 3
-          if ($control.ExitCode -eq 0) { throw 'The control build, which needs .NET, started, so .NET is still here.' }
-          "The control build can't start: exit code $($control.ExitCode)"
+          if ($code -eq 0) { throw 'The control build, which needs .NET, started, so .NET is still here.' }
+          "The control build can't start: exit code $code"
           exit 0
       - name: List the modules the running exe loads
         shell: pwsh
