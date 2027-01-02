@@ -244,23 +244,25 @@ jobs:
 
           $envDb = @{ StickyNotes__SourceDirectory = $dbDir; StickyNotes__Mode = 'ReadWrite' }
 
-          # Read both pre-2026 and 2026-07-28 + server/discover
+          # Read pre-2026 in an initialized session, and 2026-07-28 in a stateless session
           $readRes = Invoke-Mcp -ExePath $exe -StripDotNetEnv -EnvVars $envDb -Lines @(
             $init24,
             $inited,
-            '{"jsonrpc":"2.0","id":10,"method":"tools/call","params":{"name":"get_sticky_notes","arguments":{}}}',
-            "{`"jsonrpc`":`"2.0`",`"id`":11,`"method`":`"server/discover`",`"params`":{`"_meta`":$meta26}}",
-            "{`"jsonrpc`":`"2.0`",`"id`":12,`"method`":`"tools/call`",`"params`":{`"name`":`"get_sticky_notes`",`"arguments`":{},`"_meta`":$meta26}}"
+            '{"jsonrpc":"2.0","id":10,"method":"tools/call","params":{"name":"get_sticky_notes","arguments":{}}}'
           )
           $r10 = $readRes.Responses[1] | ConvertFrom-Json
           if ($r10.result.structuredContent.result.Count -ne 1 -or $r10.result.structuredContent.result[0].text -ne 'Buy milk') {
             throw "Unexpected pre-2026 get_sticky_notes: $($readRes.Responses[1])"
           }
-          $r11 = $readRes.Responses[2] | ConvertFrom-Json
-          if ($r11.result.resultType -ne 'complete') { throw "Unexpected server/discover: $($readRes.Responses[2])" }
-          $r12 = $readRes.Responses[3] | ConvertFrom-Json
+          $read26Res = Invoke-Mcp -ExePath $exe -StripDotNetEnv -EnvVars $envDb -Lines @(
+            "{`"jsonrpc`":`"2.0`",`"id`":11,`"method`":`"server/discover`",`"params`":{`"_meta`":$meta26}}",
+            "{`"jsonrpc`":`"2.0`",`"id`":12,`"method`":`"tools/call`",`"params`":{`"name`":`"get_sticky_notes`",`"arguments`":{},`"_meta`":$meta26}}"
+          )
+          $r11 = $read26Res.Responses[0] | ConvertFrom-Json
+          if ($r11.result.resultType -ne 'complete') { throw "Unexpected server/discover: $($read26Res.Responses[0])" }
+          $r12 = $read26Res.Responses[1] | ConvertFrom-Json
           if ($r12.result.structuredContent.Count -ne 1 -or $r12.result.structuredContent[0].text -ne 'Buy milk') {
-            throw "Unexpected 2026-07-28 get_sticky_notes: $($readRes.Responses[3])"
+            throw "Unexpected 2026-07-28 get_sticky_notes: $($read26Res.Responses[1])"
           }
           Write-Host "5a. Read (pre-2026 + 2026-07-28 + discover) passed."
 

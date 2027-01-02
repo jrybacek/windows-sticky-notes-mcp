@@ -52,7 +52,7 @@ internal sealed class McpToolRegistry
         return new McpToolDefinition(
             "create_sticky_note",
             "Creates a yellow note in the user's Windows Sticky Notes and returns it. Sticky Notes closes and reopens for a second or two.",
-            """{"type":"object","properties":{"text":{"description":"The note's plain text.","type":"string"}},"required":["text"]}""",
+            """{"type":"object","properties":{"text":{"description":"The note\u0027s plain text.","type":"string"}},"required":["text"]}""",
             NoteObjectSchemaJson,
             NoteObjectSchemaJson,
             """{"destructiveHint":false,"openWorldHint":false}""",
@@ -70,7 +70,7 @@ internal sealed class McpToolRegistry
         return new McpToolDefinition(
             "delete_sticky_note",
             "Deletes one of the user's Windows Sticky Notes, with its pictures, on every device. Fails without deleting if the note changed since it was read. Sticky Notes closes and reopens for a second or two.",
-            """{"type":"object","properties":{"id":{"description":"The note's id from get_sticky_notes.","type":"string","format":"uuid"},"updatedAt":{"description":"The note's updatedAt from get_sticky_notes, exactly as it was returned.","type":"string","format":"date-time"}},"required":["id","updatedAt"]}""",
+            """{"type":"object","properties":{"id":{"description":"The note\u0027s id from get_sticky_notes.","type":"string","format":"uuid"},"updatedAt":{"description":"The note\u0027s updatedAt from get_sticky_notes, exactly as it was returned.","type":"string","format":"date-time"}},"required":["id","updatedAt"]}""",
             null,
             null,
             """{"destructiveHint":true,"openWorldHint":false}""",
@@ -88,7 +88,7 @@ internal sealed class McpToolRegistry
         return new McpToolDefinition(
             "edit_sticky_note",
             "Changes or adds text in one of the user's Windows Sticky Notes and returns the note. The rest of the note keeps its formatting, pictures and color. Sticky Notes closes and reopens for a second or two.",
-            """{"type":"object","properties":{"id":{"description":"The note's id from get_sticky_notes.","type":"string","format":"uuid"},"newText":{"description":"The replacement for oldText, or the lines to add. Plain text.","type":"string"},"oldText":{"description":"The text to replace, exactly as get_sticky_notes returned it. It must be part of one line and appear only once in the note. Leave it out to add newText at the end of the note.","type":["string","null"],"default":null}},"required":["id","newText"]}""",
+            """{"type":"object","properties":{"id":{"description":"The note\u0027s id from get_sticky_notes.","type":"string","format":"uuid"},"newText":{"description":"The replacement for oldText, or the lines to add. Plain text.","type":"string"},"oldText":{"description":"The text to replace, exactly as get_sticky_notes returned it. It must be part of one line and appear only once in the note. Leave it out to add newText at the end of the note.","type":["string","null"],"default":null}},"required":["id","newText"]}""",
             NoteObjectSchemaJson,
             NoteObjectSchemaJson,
             """{"destructiveHint":true,"openWorldHint":false}""",

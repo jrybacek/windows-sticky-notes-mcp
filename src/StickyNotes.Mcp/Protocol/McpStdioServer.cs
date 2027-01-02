@@ -25,6 +25,7 @@ internal sealed class McpStdioServer(
 
     private readonly ConcurrentDictionary<string, CancellationTokenSource> _activeRequests = new(StringComparer.Ordinal);
     private readonly SemaphoreSlim _writeLock = new(1, 1);
+    private string? _negotiatedProtocolVersion;
 
     public void Dispose()
     {
@@ -129,6 +130,14 @@ internal sealed class McpStdioServer(
 
     private byte[] HandleDiscover(JsonElement id, JsonElement? requestParams)
     {
+        if (_negotiatedProtocolVersion is not null)
+        {
+            return McpJsonWriter.WriteErrorResponse(
+                id,
+                -32601,
+                $"The method 'server/discover' requires a newer protocol revision that supports per-request metadata; the negotiated protocol version is '{_negotiatedProtocolVersion}'.");
+        }
+
         if (!TryReadV2026Meta(id, requestParams, requireVersion: true, out _, out var errorResponse))
         {
             return errorResponse!;
@@ -149,7 +158,7 @@ internal sealed class McpStdioServer(
             requestedVersion = versionElement.GetString()!;
         }
 
-        if (!InitializeSupportedVersions.Contains(requestedVersion, StringComparer.Ordinal))
+        if (string.CompareOrdinal(requestedVersion, ProtocolVersionV2026) >= 0)
         {
             return McpJsonWriter.WriteUnsupportedProtocolVersionError(
                 id,
@@ -157,7 +166,11 @@ internal sealed class McpStdioServer(
                 InitializeSupportedVersions);
         }
 
-        return McpJsonWriter.WriteInitializeResponse(id, requestedVersion, serverVersion);
+        var negotiatedVersion = InitializeSupportedVersions.Contains(requestedVersion, StringComparer.Ordinal)
+            ? requestedVersion
+            : InitializeSupportedVersions[^1];
+        _negotiatedProtocolVersion = negotiatedVersion;
+        return McpJsonWriter.WriteInitializeResponse(id, negotiatedVersion, serverVersion);
     }
 
     private void HandleNotification(string? method, JsonElement? requestParams)
@@ -275,7 +288,7 @@ internal sealed class McpStdioServer(
         }
     }
 
-    private static bool TryReadV2026Meta(
+    private bool TryReadV2026Meta(
         JsonElement id,
         JsonElement? requestParams,
         bool requireVersion,
@@ -284,6 +297,11 @@ internal sealed class McpStdioServer(
     {
         isV2026 = false;
         errorResponse = null;
+
+        if (_negotiatedProtocolVersion is not null)
+        {
+            return true;
+        }
 
         if (!requestParams.HasValue ||
             !requestParams.Value.TryGetProperty("_meta", out var metaElement) ||

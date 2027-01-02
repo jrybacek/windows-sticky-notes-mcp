@@ -74,6 +74,18 @@ public class StickyNotesToolsTests
             """{"jsonrpc":"2.0","id":2,"method":"initialize","params":{"protocolVersion":"2026-07-28","capabilities":{},"clientInfo":{"name":"test","version":"1"}}}""");
         using var errDoc = JsonDocument.Parse(errResponse!);
         Assert.Equal(-32022, errDoc.RootElement.GetProperty("error").GetProperty("code").GetInt32());
+
+        var fallbackResponse = await SendAsync(
+            server,
+            """{"jsonrpc":"2.0","id":3,"method":"initialize","params":{"protocolVersion":"1999-01-01","capabilities":{},"clientInfo":{"name":"test","version":"1"}}}""");
+        using var fallbackDoc = JsonDocument.Parse(fallbackResponse!);
+        Assert.Equal("2025-11-25", fallbackDoc.RootElement.GetProperty("result").GetProperty("protocolVersion").GetString());
+
+        var discoverAfterInit = await SendAsync(
+            server,
+            """{"jsonrpc":"2.0","id":4,"method":"server/discover","params":{"_meta":{"io.modelcontextprotocol/protocolVersion":"2026-07-28","io.modelcontextprotocol/clientCapabilities":{}}}}""");
+        using var discoverAfterInitDoc = JsonDocument.Parse(discoverAfterInit!);
+        Assert.Equal(-32601, discoverAfterInitDoc.RootElement.GetProperty("error").GetProperty("code").GetInt32());
     }
 
     [Fact]
