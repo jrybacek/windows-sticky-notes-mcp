@@ -9,6 +9,7 @@ import os
 import queue
 import re
 import shutil
+import signal
 import sqlite3
 import subprocess
 import sys
@@ -88,7 +89,8 @@ class Server:
         environment.update(settings or {})
         self.errors = tempfile.TemporaryFile()
         self.process = subprocess.Popen(
-            [exe, *arguments], stdin=subprocess.PIPE, stdout=subprocess.PIPE, stderr=self.errors, env=environment, cwd=cwd)
+            [exe, *arguments], stdin=subprocess.PIPE, stdout=subprocess.PIPE, stderr=self.errors, env=environment, cwd=cwd,
+            creationflags=subprocess.CREATE_NEW_PROCESS_GROUP)
         self.lines = queue.Queue()
         threading.Thread(target=self._read, daemon=True).start()
 
@@ -112,6 +114,15 @@ class Server:
             return self.lines.get(timeout=timeout)
         except queue.Empty:
             return "(no answer)"
+
+    def interrupt(self):
+        """Presses Ctrl+Break, and returns what close() does."""
+        self.process.send_signal(signal.CTRL_BREAK_EVENT)
+        try:
+            self.process.wait(20)
+        except subprocess.TimeoutExpired:
+            pass
+        return self.close()
 
     def close(self):
         """Ends input, and returns the exit code and any output nobody asked for."""
@@ -414,6 +425,26 @@ def app_never_opens(exe):
         return answers + [f"closed the app: {process.poll() is not None}"] + dump(folder)
 
 
+def interrupted(exe):
+    """Stops the server while it waits for the app to open again, after the change was saved."""
+    with tempfile.TemporaryDirectory(ignore_cleanup_errors=True) as work:
+        stand_in = shutil.copy(r"C:\Windows\System32\PING.EXE", os.path.join(work, "Microsoft.Notes.exe"))
+        folder = make_database(os.path.join(work, "notes"))
+        process = subprocess.Popen([stand_in, "-n", "600", "127.0.0.1"], stdout=subprocess.DEVNULL)
+        server = Server(exe, folder, {"StickyNotes__AllowChanges": "true"})
+        server.send(call(1, "edit_sticky_note", {"id": NOTE, "newText": "a"}))
+        process.wait(60)
+        time.sleep(3)
+        begin = time.monotonic()
+        rest = server.interrupt()
+        return rest + [f"finished before it stopped: {time.monotonic() - begin > 3}"] + dump(folder)
+
+
+def interrupted_when_idle(exe):
+    server = Server(exe)
+    return [server.ask(request(1, "ping")), *server.interrupt()]
+
+
 def two_servers(exe):
     with tempfile.TemporaryDirectory(ignore_cleanup_errors=True) as work:
         folder = make_database(os.path.join(work, "notes"))
@@ -460,6 +491,8 @@ def main():
             "write tools don't exist in ReadOnly": lambda exe: run(exe, [create_call], settings={"StickyNotes__Mode": "ReadOnly"}),
             "the app is open and comes back": app_scenario,
             "the app doesn't open again": app_never_opens,
+            "stopped during a change": interrupted,
+            "stopped when idle": interrupted_when_idle,
             "four servers take turns": two_servers})
         for name, start in scenarios.items():
             different += compare(name, start(new), start(old))

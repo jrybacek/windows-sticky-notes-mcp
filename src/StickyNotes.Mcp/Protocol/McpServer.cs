@@ -26,18 +26,23 @@ internal sealed class McpServer(
     {
         var callList = new List<Task>();
 
-        while (await input.ReadLineAsync(cancellationToken).AsTask().WaitAsync(cancellationToken) is { } line)
+        try
         {
-            if (string.IsNullOrWhiteSpace(line))
+            while (await input.ReadLineAsync(cancellationToken).AsTask().WaitAsync(cancellationToken) is { } line)
             {
-                continue;
+                if (string.IsNullOrWhiteSpace(line))
+                {
+                    continue;
+                }
+
+                callList.RemoveAll(c => c.IsCompleted);
+                callList.Add(await HandleLineAsync(line, output, cancellationToken));
             }
-
-            callList.RemoveAll(c => c.IsCompleted);
-            callList.Add(await HandleLineAsync(line, output, cancellationToken));
         }
-
-        await Task.WhenAll(callList);
+        finally
+        {
+            await Task.WhenAll(callList);
+        }
     }
 
     private static void AddRequestMetadataFields(JsonObject result)

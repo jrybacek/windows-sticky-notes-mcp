@@ -127,6 +127,27 @@ public class McpServerTests
     }
 
     [Fact]
+    public async Task Run_Stopped_WaitsForARunningCall()
+    {
+        _noteService.Unfinished = new TaskCompletionSource();
+        using var stop = new CancellationTokenSource();
+        var input = new ChannelReaderInput();
+        await using var output = new StringWriter();
+        using var provider = CreateServices();
+        using var server = CreateServer(provider);
+
+        var run = server.RunAsync(input, output, stop.Token);
+        input.Write(Call("get_sticky_notes", "{}"));
+        await _noteService.Started.Task.WaitAsync(TimeSpan.FromSeconds(10));
+        await stop.CancelAsync();
+        await Task.Delay(200);
+
+        Assert.False(run.IsCompleted);
+        _noteService.Unfinished.SetResult();
+        await Assert.ThrowsAnyAsync<OperationCanceledException>(() => run.WaitAsync(TimeSpan.FromSeconds(10)));
+    }
+
+    [Fact]
     public async Task Run_IgnoresNotificationsBlankLinesAndNonsense()
     {
         var answerList = await AskAllAsync(
@@ -250,6 +271,8 @@ public class McpServerTests
 
         public List<(Guid Id, string? OldText, string NewText)> UpdatedList { get; } = new();
 
+        public TaskCompletionSource? Unfinished { get; set; }
+
         public bool WaitsForever { get; set; }
 
         public Task<NoteModel> Create(string text, CancellationToken cancellationToken)
@@ -266,6 +289,11 @@ public class McpServerTests
         public async Task<IReadOnlyList<NoteModel>> GetNoteList(CancellationToken cancellationToken)
         {
             Started.TrySetResult();
+
+            if (Unfinished is not null)
+            {
+                await Unfinished.Task;
+            }
 
             if (WaitsForever)
             {
